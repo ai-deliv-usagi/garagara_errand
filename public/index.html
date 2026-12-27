@@ -40,6 +40,7 @@ h1{font-size:clamp(16px,4.8vw,22px);flex:1;white-space:nowrap}
 .card ul{list-style:none;margin:14px 0 18px;padding:0;text-align:left;display:grid;gap:8px;font-size:15px;line-height:1.4}
 .card li{padding-left:16px;position:relative}
 .card li::before{content:"";position:absolute;left:2px;top:.5em;width:7px;height:7px;border-radius:50%;background:var(--red)}
+#tn{font-weight:800;font-size:15px;margin:0 0 12px}
 .two{display:grid;gap:10px;margin-bottom:14px}
 .go{background:var(--sun);font-size:19px;min-height:54px}
 .line{background:transparent;box-shadow:inset 0 0 0 2px var(--ink)}
@@ -50,11 +51,13 @@ h1{font-size:clamp(16px,4.8vw,22px);flex:1;white-space:nowrap}
 <h2 id="tt">10品、最短で回れ!</h2>
 <ul>
 <li>商品をタップか、なぞって<b>取る順番</b>を決める</li>
+<li>選んだ品をもう一度タップで取り消し。<b>空いた番号には次の品が入る</b></li>
 <li>全部選んだら<b>出発</b>。最後はレジへ</li>
 <li><b>重い物を積むほどカートが遅くなる</b></li>
 <li>最短ルートと比べて<b>何%か</b>で採点</li>
 </ul>
 <div class="two"><button class="go" id="goD">今日の売り場</button><button class="line" id="goR">ランダムな売り場</button></div>
+<p id="tn" hidden></p>
 <a class="follow" href="https://x.com/intent/follow?screen_name=ai_deliv_usagi" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.5 22H3.4l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"/></svg><span>作者 @ai_deliv_usagi をフォロー</span></a>
 </div></div>
 <style>
@@ -63,26 +66,29 @@ h1{font-size:clamp(16px,4.8vw,22px);flex:1;white-space:nowrap}
 #res p{margin:0;text-align:center}
 #pct{font-size:58px;color:var(--sun);text-align:center}#pct small{font-size:26px}
 #rk{font-size:21px;text-align:center}
+#keep{font-size:14px;line-height:1.4;color:var(--sun)}
 #why{font-weight:800;font-size:15px;line-height:1.4}
 .tabs{display:flex;gap:6px}.tabs button{flex:1;min-height:44px;font-size:15px;background:var(--deep);color:#fff}
 .tabs [aria-pressed=true]{background:var(--white);color:var(--ink)}
-#m{display:block;width:auto;max-width:100%;height:min(46vh,480px);margin:auto;border-radius:12px;justify-self:center}
+#m{display:block;width:auto;max-width:100%;height:min(40vh,480px);margin:auto;border-radius:12px;justify-self:center}
 .bar{display:grid;grid-template-columns:4.2em minmax(0,1fr) 4.2em;gap:8px;align-items:center;font-size:14px;font-weight:800;margin-top:6px}
 .bar div{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--deep)}
 .bar i{font-style:normal;font-size:13px;line-height:22px;text-align:center;overflow:hidden;white-space:nowrap;color:var(--ink);background:#bcd5ff}.bar i+i{background:var(--red);color:#fff}
 .bar b{text-align:right;font-variant-numeric:tabular-nums}
-.row{display:flex;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:8px 0 12px;z-index:1}.row>*{flex:1 1 0;padding:0 4px;min-height:52px;font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:8px;position:sticky;bottom:0;background:var(--bg);padding:8px 0 12px;z-index:1}.row>*{flex:1 1 0;padding:0 4px;min-height:52px;font-size:15px}
 .row .sub{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px #fff}
+#res #same{flex-basis:100%;min-height:44px}
 #again{background:var(--sun);font-size:17px}
 </style>
 <section id="res" hidden aria-live="polite">
 <div><div id="pct" class="num"></div><h2 id="rk"></h2></div>
 <p id="why"></p>
+<p id="keep" hidden></p>
 <div class="tabs"><button id="tY">あなた</button><button id="tB">最短ルート</button></div>
 <canvas id="m" aria-label="ルートの比較"></canvas>
 <div id="bars"></div>
 <p><a class="follow" href="https://x.com/intent/follow?screen_name=ai_deliv_usagi" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.5 22H3.4l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"/></svg><span>作者 @ai_deliv_usagi をフォロー</span></a></p>
-<div class="row"><button id="again">もう一回</button><button class="sub" id="home">タイトルへ</button><a class="btn sub" id="x" target="_blank" rel="noopener">シェア</a></div>
+<div class="row"><button class="sub" id="same">同じ売り場で練習</button><button id="again">もう一回</button><button class="sub" id="home">タイトルへ</button><a class="btn sub" id="x" target="_blank" rel="noopener">シェア</a></div>
 </section>
 <script>
 /* ---------- 計算(画面に触らない) ---------- */
@@ -134,6 +140,8 @@ function best(st){
   return ord;
 }
 const RANKS=[[100,'おつかいの神'],[95,'カートの達人'],[90,'ベテラン常連'],[84,'買い物上手'],[76,'寄り道じょうず'],[66,'店内さんぽ中'],[0,'迷子のお知らせ']];
+// 1品だけ順番を動かしたとき、いちばん速くなる動かし方。どの品が響いたかの講評に使う
+function blame(st,ord){const t=costOf(st,ord).t;let b=null;ord.forEach((n,i)=>{for(let j=0;j<N;j++)if(j!==i){const o=ord.slice();o.splice(i,1);o.splice(j,0,n);const gain=t-costOf(st,o).t;if(gain>1e-6&&(!b||gain>b.gain))b={n,from:i+1,to:j+1,gain}}});return b}
 const rankOf=p=>RANKS.find(r=>p>=r[0])[1];
 </script>
 <script>
@@ -141,7 +149,11 @@ const rankOf=p=>RANKS.find(r=>p>=r[0])[1];
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),C=40,W=COLS*C,H=ROWS*C;
 const INK='#14213d',FONT='"M PLUS Rounded 1c",sans-serif',still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 const PLAY='';   // 公開したらここに遊べるURLを入れる。空の間はシェア文にURLを付けない
-let st,opt,ord=[],mode='title',daily=false,run=null,k=1,fl=[],drag=false,view=null;
+let st,opt,ord=[],mode='title',daily=false,run=null,k=1,fl=[],drag=false,view=null,hist=[],rec=null,first=null,dailyRec=null,day='';
+const KEY='garagara_daily';   // 今日の売り場の初回の結果。端末に残し、答えを見たあとの再挑戦で上書きしない
+const loadDaily=()=>{try{dailyRec=JSON.parse(localStorage.getItem(KEY))||dailyRec}catch{}return dailyRec?.day===today()?dailyRec:null};
+const saveDaily=r=>{dailyRec=r;try{localStorage.setItem(KEY,JSON.stringify(r))}catch{}};
+const chosen=()=>ord.filter(v=>v!==null),full=()=>chosen().length===N;
 const today=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,10);   // 日本時間の日付
 /* ---------- 音 ---------- */
 let ac=null,mute=false;
@@ -207,7 +219,7 @@ function goods(c,o,got){
     c.beginPath();c.moveTo(x+dx*27,y+dy*27);c.lineTo(x+dx*14-dy*9,y+dy*14+dx*9);c.lineTo(x+dx*14+dy*9,y+dy*14-dx*9);c.closePath();c.fillStyle=e;c.fill();
     el(c,x,y,20,20,e);el(c,x,y,17.5,17.5,f);c.save();c.translate(x,y);c.scale(.92,.92);art[i.k](c);c.restore();
     if(i.w>=2){rr(c,x-15,y+11,30,14,7,'#e2382b');tx(c,i.w+'kg',x,y+17.5,12,'#fff')}
-    if(on){const bx=x-15,by=Math.max(12,y-14);el(c,bx,by,10.5,10.5,'#fff');el(c,bx,by,9,9,INK);tx(c,a+1,bx,by,13,'#fff')}
+    if(on){const bx=Math.max(12,x-15),by=Math.max(12,y-14);el(c,bx,by,10.5,10.5,'#fff');el(c,bx,by,9,9,INK);tx(c,a+1,bx,by,13,'#fff')}
     c.globalAlpha=1});
 }
 function cart(c,x,y,dir,load,t){
@@ -221,30 +233,30 @@ function draw(now){
   g.setTransform(k,0,0,k,0,0);shop(g);
   const t=now/1000;
   if(run){route(g,ord,true);goods(g,ord,run.got);cart(g,run.x,run.y,run.dir,[...run.got],t)}
-  else{route(g,ord,ord.length===N);goods(g,ord);const[x,y]=pos(st.S);cart(g,x,y,x<W/2?1:-1,[],0)}
+  else{route(g,chosen(),full());goods(g,ord);const[x,y]=pos(st.S);cart(g,x,y,x<W/2?1:-1,[],0)}
   for(const f of fl){g.globalAlpha=Math.min(1,f.l*2);g.font=`800 ${f.z}px ${FONT}`;g.textAlign='center';g.lineWidth=5;g.lineJoin='round';g.strokeStyle='#fff';const w=g.measureText(f.s).width/2+6,x=Math.max(w,Math.min(W-w,f.x));g.strokeText(f.s,x,f.y);g.fillStyle=f.c;g.fillText(f.s,x,f.y);g.globalAlpha=1}
 }
 /* ---------- 進行 ---------- */
 const sec=u=>(u/20).toFixed(1)+'秒',kgs=o=>Math.round([...o].reduce((s,i)=>s+st.items[i].w,0)*10)/10;
 function hud(){
-  const r=mode==='run',n=N-ord.length;
-  $('left').textContent=r?'タイム '+sec(run.t):n?'あと'+n+'品':'全部選んだ!';
-  $('load').textContent='カート '+kgs(r?run.got:ord)+'kg';
-  $('undo').disabled=$('clr').disabled=r||!ord.length;$('run').disabled=!r&&n>0;$('run').textContent=r?'早送り':'出発';
+  const r=mode==='run',n=N-chosen().length,hole=ord.indexOf(null);
+  $('left').textContent=(rec?'練習 ':'')+(r?'タイム '+sec(run.t):n?'あと'+n+'品'+(hole>=0?'・次は'+(hole+1)+'番':''):'全部選んだ!');
+  $('load').textContent=r?'カート '+kgs(run.got)+'kg':'選択済み '+kgs(chosen())+'kg';
+  $('undo').disabled=r||!hist.length;$('clr').disabled=r||!ord.length;$('run').disabled=!r&&n>0;$('run').textContent=r?'早送り':'出発';
 }
 function open(d,seed){
-  daily=d;st=makeStore(seed??(d?hash('otsukai'+today()):Math.random()*2**31|0));opt=best(st);ord=[];run=null;view=null;fl=[];mode='plan';
+  daily=d;day=today();st=makeStore(seed??(d?hash('otsukai'+day):Math.random()*2**31|0));rec=d?loadDaily():first?.seed===st.seed?first:null;hist=[];opt=best(st);ord=[];run=null;view=null;fl=[];mode='plan';
   $('title').hidden=$('res').hidden=true;hud();
 }
 const at=e=>{const b=cv.getBoundingClientRect();return[(e.clientX-b.left)*W/b.width,(e.clientY-b.top)*H/b.height]};
 function pick([x,y],r){let b=-1,bd=r;st.items.forEach((i,n)=>{const d=Math.hypot((i.x+.5)*C-x,(i.y+.5)*C-y);if(d<bd){bd=d;b=n}});return b}
-function add(n){const i=st.items[n];ord.push(n);fl=[{x:(i.x+.5)*C,y:(i.y+.5)*C-26,s:`${i.n} ${i.w}kg`,z:17,c:i.w>=2?'#e2382b':INK,l:1}];tone(420+ord.length*45,520+ord.length*45,.1,.15,'triangle');hud()}
+function add(n){const i=st.items[n],h=ord.indexOf(null);hist.push(ord.slice());if(h<0)ord.push(n);else ord[h]=n;fl=[{x:(i.x+.5)*C,y:(i.y+.5)*C-26,s:`${i.n} ${i.w}kg`,z:17,c:i.w>=2?'#e2382b':INK,l:1}];tone(420+ord.length*45,520+ord.length*45,.1,.15,'triangle');hud()}
 cv.addEventListener('pointerdown',e=>{if(mode!=='plan')return;wake();drag=true;try{cv.setPointerCapture(e.pointerId)}catch{}
-  const n=pick(at(e),30);if(n<0)return;if(!ord.includes(n))add(n);else if(ord.at(-1)===n){ord.pop();tone(400,250,.1,.12);hud()}});
+  const n=pick(at(e),30);if(n<0)return;if(!ord.includes(n))add(n);else{drag=false;hist.push(ord.slice());ord[ord.indexOf(n)]=null;while(ord.at(-1)===null)ord.pop();tone(400,250,.1,.12);hud()}});
 cv.addEventListener('pointermove',e=>{if(!drag||mode!=='plan')return;const n=pick(at(e),19);if(n>=0&&!ord.includes(n))add(n)});
 for(const v of['pointerup','pointercancel'])addEventListener(v,()=>drag=false);
-$('undo').onclick=()=>{ord.pop();hud()};$('clr').onclick=()=>{ord=[];hud()};
-$('run').onclick=()=>{wake();if(mode==='run'){run.fast=true;return}if(ord.length<N)return;
+$('undo').onclick=()=>{ord=hist.pop()??[];hud()};$('clr').onclick=()=>{hist.push(ord.slice());ord=[];hud()};
+$('run').onclick=()=>{wake();if(mode==='run'){run.fast=true;return}if(!full())return;
   const legs=[];let u=N;for(const v of[...ord,N+1]){legs.push({v,p:walk(st.D[v],st.pts[u])});u=v}
   mode='run';const[x,y]=pos(st.S);run={legs,l:0,s:0,t:0,got:new Set(),x,y,dir:1,fast:still,tick:0,end:0};hud()};
 function move(dt){
@@ -265,12 +277,16 @@ function move(dt){
 }
 function finish(){
   mode='res';const a=costOf(st,ord),b=costOf(st,opt),p=a.t<=b.t+1e-6?100:Math.min(99,Math.floor(100*b.t/a.t)),rk=rankOf(p);
-  const xw=a.t-a.base-(b.t-b.base),xs=a.base-b.base;
-  $('pct').innerHTML=p+'<small>%</small>';$('rk').textContent='称号「'+rk+'」';
-  $('why').textContent=a.t<=b.t+1e-6?'完璧!これより速い回り方はない':(xs<=0?`歩いた距離は${xs<0?'最短ルートより短い':'同じな'}のに、重い荷物で${sec(xw)}損した`:xw>xs?'重い物を早く積みすぎた。後回しにすると速い':'遠回りが響いた。通る通路をまとめると速い');
+  const c=blame(st,ord),it=c&&st.items[c.n],prac=!!rec;
+  $('pct').innerHTML=(prac?'<small>練習 </small>':'')+p+'<small>%</small>';$('rk').textContent='称号「'+rk+'」';
+  $('why').textContent=a.t<=b.t+1e-6?'完璧!これより速い回り方はない'
+    :c?`${it.n}${it.w}kgを${c.from}番目に取ったのが響いた。${c.to}番目なら${sec(c.gain)}速い`
+    :`1品ずらすだけでは縮まらない惜しい順番。最短とは回る向きが違い、差は${sec(a.t-b.t)}`;
+  if(!prac){rec={seed:st.seed,day,p,rk};if(daily)saveDaily(rec);else first=rec}
+  $('keep').hidden=!prac;$('keep').textContent=`${daily?'今日の':'この売り場の'}記録は初回の${rec.p}%のまま。シェアもこの記録`;
   const mx=Math.max(a.t,b.t);
   $('bars').innerHTML=[['あなた',a],['最短',b]].map(([n,c])=>`<div class="bar"><span>${n}</span><div><i style="width:${100*c.base/mx}%">${c.steps}歩</i><i style="width:${100*(c.t-c.base)/mx}%">重さ</i></div><b>${sec(c.t)}</b></div>`).join('');
-  const s=(daily?today().slice(5).replace('-','/')+'の売り場で':'')+`最短ルートの${p}%!称号「${rk}」 #ガラガラおつかい`;
+  const s=(daily?day.slice(5).replace('-','/')+'の売り場で':'')+`最短ルートの${rec.p}%!称号「${rec.rk}」 #ガラガラおつかい`;
   $('x').href='https://x.com/intent/post?text='+encodeURIComponent('ガラガラおつかい '+s)+(PLAY?'&url='+encodeURIComponent(PLAY):'');
   $('res').hidden=false;$('res').scrollTop=0;show(false);
   if(p>=90)[523,659,784,1047].forEach((f,i)=>tone(f,f,.25,.15,'triangle',i*.1));else[392,330].forEach((f,i)=>tone(f,f,.25,.15,'triangle',i*.16));
@@ -279,7 +295,9 @@ function show(b){view={b,n:b&&!still?0:1e9};$('tB').setAttribute('aria-pressed',
 function map(){const m=$('m'),c=m.getContext('2d'),q=Math.min(2,devicePixelRatio||1)*1.2;if(m.width!==Math.round(W*q)){m.width=Math.round(W*q);m.height=Math.round(H*q)}c.setTransform(q,0,0,q,0,0);shop(c);const o=view.b?opt:ord,n=route(c,o,true,view.n);goods(c,o);if(view.n>=n)view.n=1e9}
 $('tY').onclick=()=>show(false);$('tB').onclick=()=>show(true);
 $('goD').onclick=()=>{wake();open(true)};$('goR').onclick=$('again').onclick=()=>{wake();open(false)};
-$('home').onclick=()=>{open(false);mode='title';$('title').hidden=false};
+$('same').onclick=()=>{wake();open(daily,st.seed)};
+const toTitle=()=>{open(false);mode='title';$('title').hidden=false;const d=loadDaily();$('goD').textContent=d?'今日の売り場(練習)':'今日の売り場';$('tn').hidden=!d;if(d)$('tn').textContent=`今日の記録は${d.p}%「${d.rk}」`};
+$('home').onclick=toTitle;
 $('snd').onclick=()=>{mute=!mute;$('snd').textContent=mute?'音OFF':'音ON'};
 function fit(){const b=$('wrap').getBoundingClientRect(),s=Math.max(.2,Math.min(b.width/W,b.height/H,1.5)),d=Math.min(2,devicePixelRatio||1);cv.style.width=W*s+'px';cv.style.height=H*s+'px';cv.width=Math.round(W*s*d);cv.height=Math.round(H*s*d);k=cv.width/W}
 let last=0;
@@ -290,9 +308,10 @@ function loop(now){
   if(mode==='res'){if(view.n<1e9){view.n+=dt*28;map()}}else draw(now);
   requestAnimationFrame(loop);
 }
-const hot=window.claude?.hot;hot?.snapshot?.(()=>({seed:st.seed,daily,ord,on:mode!=='title'}));
+const hot=window.claude?.hot;hot?.snapshot?.(()=>({seed:st.seed,daily,ord,first,dailyRec,on:mode!=='title'}));
 function boot(d){
-  open(!!d?.daily,d?.seed);if(d?.on&&Array.isArray(d.ord))ord=d.ord;else{mode='title';$('title').hidden=false}
+  first=d?.first??null;dailyRec=d?.dailyRec??null;
+  if(d?.on&&Array.isArray(d.ord)){open(!!d.daily,d.seed);ord=d.ord}else toTitle();
   const ro=new ResizeObserver(fit);ro.observe($('wrap'));fit();hud();requestAnimationFrame(loop);
 }
 hot?.ready?hot.ready(boot):boot(hot?.data);

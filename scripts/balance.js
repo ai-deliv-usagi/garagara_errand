@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path');
 const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
 // ゲーム本体の1つ目の script(画面に触らない計算部分)をそのまま使う
 const src = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const { makeStore, best, costOf, walk, N } = new Function(src + ';return{makeStore,best,costOf,walk,N}')();
+const { makeStore, best, costOf, walk, blame, N } = new Function(src + ';return{makeStore,best,costOf,walk,blame,N}')();
 const M = Number(process.argv[2]) || 300;
 const score = { '重さを無視して距離だけ最短': [], '近い順に取るだけ': [], '適当': [] };
 let detour = 0, slowest = 0;
@@ -23,6 +23,7 @@ for (let s = 0; s < M; s++) {
     const o = opt.slice(); o.splice(j, 0, o.splice(i, 1)[0]);
     check(costOf(st, o).t >= b.t - 1e-6, '最短ではないルートを返した');
   }
+  check(blame(st, opt) === null, '最短なのに講評で順番の損を指摘した');
   const byDist = best({ ...st, items: st.items.map(i => ({ ...i, w: 0 })) });
   if (b.steps > costOf(st, byDist).steps) detour++;
   const near = []; let u = N;
@@ -32,6 +33,12 @@ for (let s = 0; s < M; s++) {
   }
   const rand = [...Array(N).keys()];
   for (let i = N - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [rand[i], rand[j]] = [rand[j], rand[i]]; }
+  // 講評の「○番目なら△秒速い」どおりに動かすと、本当にその分だけ縮むか
+  const m = blame(st, rand);
+  if (m) {
+    const o = rand.slice(); o.splice(m.from - 1, 1); o.splice(m.to - 1, 0, m.n);
+    check(Math.abs(costOf(st, rand).t - costOf(st, o).t - m.gain) < 1e-6, '講評の秒数が合わない');
+  }
   [byDist, near, rand].forEach((o, i) => Object.values(score)[i].push(pct(o)));
 }
 console.log(`検証OK: 売り場${M}通り / 計算は最長${slowest.toFixed(0)}ms`);
