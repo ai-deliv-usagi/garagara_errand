@@ -20,6 +20,6 @@
 - 重さのきつさ: `PER`(1kgごとに1歩がどれだけ遅くなるか)
 - 商品と重さ: `GOODS`
 - 称号の区切り: `RANKS`
-- シェア文に付けるURL: `PLAY`(公開したら入れる)
+- シェア文に付けるURL: `PLAY`(Cloudflareで公開したら差し替える)
 
 変えたら `node scripts/balance.js` でスコアの出方を確認する。

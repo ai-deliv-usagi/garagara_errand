@@ -148,7 +148,7 @@ const rankOf=p=>RANKS.find(r=>p>=r[0])[1];
 {
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),C=40,W=COLS*C,H=ROWS*C;
 const INK='#14213d',FONT='"M PLUS Rounded 1c",sans-serif',still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const PLAY='';   // 公開したらここに遊べるURLを入れる。空の間はシェア文にURLを付けない
+const PLAY='https://claude.ai/artifact/BgeK9ear6rKgQHUDy26zxw';   // シェア文に付ける遊べるURL。Cloudflareで公開したら差し替える
 let st,opt,ord=[],mode='title',daily=false,run=null,k=1,fl=[],drag=false,view=null,hist=[],rec=null,first=null,dailyRec=null,day='';
 const KEY='garagara_daily';   // 今日の売り場の初回の結果。端末に残し、答えを見たあとの再挑戦で上書きしない
 const loadDaily=()=>{try{dailyRec=JSON.parse(localStorage.getItem(KEY))||dailyRec}catch{}return dailyRec?.day===today()?dailyRec:null};
