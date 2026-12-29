@@ -1,46 +1,36 @@
-// 最短ルート計算の検証と、重さバランスの確認。使い方: node scripts/balance.js [売り場の数]
+// 自動プレイで難しさを確かめる。使い方: node scripts/balance.js [回数]
 const fs = require('fs'), path = require('path');
-const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-// ゲーム本体の1つ目の script(画面に触らない計算部分)をそのまま使う
-const src = html.match(/<script>([\s\S]*?)<\/script>/)[1];
-const { makeStore, best, costOf, walk, blame, N } = new Function(src + ';return{makeStore,best,costOf,walk,blame,N}')();
-const M = Number(process.argv[2]) || 300;
-const score = { '重さを無視して距離だけ最短': [], '近い順に取るだけ': [], '適当': [] };
-let detour = 0, slowest = 0;
-const check = (ok, msg) => { if (!ok) throw new Error(msg); };
-
-for (let s = 0; s < M; s++) {
-  const st = makeStore(s * 7919), t0 = performance.now(), opt = best(st);
-  slowest = Math.max(slowest, performance.now() - t0);
-  const b = costOf(st, opt), pct = o => 100 * b.t / costOf(st, o).t;
-  check(new Set(opt).size === N, '全品を1回ずつ取っていない');
-  for (let i = 0; i < N + 2; i++) for (let j = 0; j < N + 2; j++) {
-    const p = walk(st.D[j], st.pts[i]);
-    check(p.length - 1 === st.dist[i][j] && p.every(u => st.open[u]), '通れない道を歩いている');
-  }
-  // 1品の順番を動かして速くなるなら、最短ではない
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-    const o = opt.slice(); o.splice(j, 0, o.splice(i, 1)[0]);
-    check(costOf(st, o).t >= b.t - 1e-6, '最短ではないルートを返した');
-  }
-  check(blame(st, opt) === null, '最短なのに講評で順番の損を指摘した');
-  const byDist = best({ ...st, items: st.items.map(i => ({ ...i, w: 0 })) });
-  if (b.steps > costOf(st, byDist).steps) detour++;
-  const near = []; let u = N;
-  while (near.length < N) {
-    const v = [...Array(N).keys()].filter(i => !near.includes(i)).sort((x, y) => st.dist[u][x] - st.dist[u][y])[0];
-    near.push(v); u = v;
-  }
-  const rand = [...Array(N).keys()];
-  for (let i = N - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [rand[i], rand[j]] = [rand[j], rand[i]]; }
-  // 講評の「○番目なら△秒速い」どおりに動かすと、本当にその分だけ縮むか
-  const m = blame(st, rand);
-  if (m) {
-    const o = rand.slice(); o.splice(m.from - 1, 1); o.splice(m.to - 1, 0, m.n);
-    check(Math.abs(costOf(st, rand).t - costOf(st, o).t - m.gain) < 1e-6, '講評の秒数が合わない');
-  }
-  [byDist, near, rand].forEach((o, i) => Object.values(score)[i].push(pct(o)));
+const src = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
+const { newGame, step, free, GOODS, W, H, TOP, LIMIT, N, safeOf } = new Function(src + ';return{newGame,step,free,GOODS,W,H,TOP,LIMIT,N,safeOf}')();
+const M = Number(process.argv[2]) || 200, Q = 10, CX = W / Q, CY = H / Q;
+const open = [...Array(CX * CY)].map((_, i) => { const x = (i % CX + .5) * Q, y = ((i / CX | 0) + .5) * Q, [a, b] = free(x, y, 12); return Math.hypot(a - x, b - y) < .5; });
+function field(tx, ty, r) {
+  const d = Array(CX * CY).fill(1e9), q = [];
+  open.forEach((o, i) => { if (o && Math.hypot((i % CX + .5) * Q - tx, ((i / CX | 0) + .5) * Q - ty) < r) { d[i] = 0; q.push(i); } });
+  for (let h = 0; h < q.length; h++) { const u = q[h], x = u % CX; for (const v of [u - CX, u + CX, x ? u - 1 : -1, x < CX - 1 ? u + 1 : -1]) if (open[v] && d[v] > 1e8) { d[v] = d[u] + 1; q.push(v); } }
+  return d;
 }
-console.log(`検証OK: 売り場${M}通り / 計算は最長${slowest.toFixed(0)}ms`);
-console.log(`遠回りして重い物を後回しにするのが正解: ${detour}/${M}`);
-for (const [k, a] of Object.entries(score)) { a.sort((x, y) => x - y); console.log(`${k}: 中央値${a[a.length >> 1].toFixed(0)}%(下位10% ${a[a.length * .1 | 0].toFixed(0)} / 上位10% ${a[a.length * .9 | 0].toFixed(0)})`); }
+const at = (d, x, y) => { let b = 1e9; for (const [i, j] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = d[((y / Q | 0) + j) * CX + (x / Q | 0) + i]; if (v < b) b = v; } return b; };
+const rank = { '近い順': () => 0, '重い物から': k => GOODS[k][1] >= 2 ? 0 : 1, '重い物は最後': k => GOODS[k][1] >= 2 ? 1 : 0, '割れ物だけ最後': k => GOODS[k][3] ? 1 : 0 };
+const med = a => a.sort((x, y) => x - y)[a.length >> 1];
+for (const [name, f] of Object.entries(rank)) for (const power of [1, .75]) {
+  const safe = [], rest = [], crush = [], falls = []; let closed = 0;
+  for (let s = 0; s < M; s++) {
+    const G = newGame(s * 7919); let tgt = null, fd, n = 0, dr = 0, think = 0, jx = 0, jy = 0;
+    while (!G.over) {
+      const pool = [...G.left, ...G.floor.filter(i => !i.broken)];
+      if (!tgt || !pool.includes(tgt)) {
+        if (tgt !== 'reg') { tgt = pool.map(i => ({ i, d: field(i.x, i.y, 36.9) })).map(o => ({ ...o, c: f(o.i.k) * 1e6 + at(o.d, G.x, G.y) })).sort((a, b) => a.c - b.c)[0]; if (tgt) { fd = tgt.d; tgt = tgt.i; } else { fd = field(G.st.E, TOP + 596, 20); tgt = 'reg'; } }
+      }
+      if (think-- <= 0) { // 人の反応の遅れとして、0.1秒ごとにだけ向きを変える
+        think = 12; let b = 1e9, bx = G.x, by = G.y;
+        for (let a = 0; a < 16; a++) for (const r of [14, 26]) { const x = G.x + Math.cos(a * .3927) * r, y = G.y + Math.sin(a * .3927) * r, c = open[(y / Q | 0) * CX + (x / Q | 0)] ? fd[(y / Q | 0) * CX + (x / Q | 0)] + (26 - r) * .02 : 1e9; if (c < b) { b = c; bx = x; by = y; } }
+        const l = Math.hypot(bx - G.x, by - G.y) || 1; jx = (bx - G.x) / l * power; jy = (by - G.y) / l * power;
+      }
+      for (const e of step(G, jx, jy, 1 / 120)) if (e.e === 'drop') dr++;
+      if (++n > 120 * 90) break;
+    }
+    if (G.over === 'closed') closed++; safe.push(G.over === 'paid' ? safeOf(G) : 0); rest.push(G.t); crush.push(G.log.filter(e => e.e === 'crush').length); falls.push(dr);
+  }
+  console.log(`${name}(力${power}): 無事 中央値${med(safe)}/${N} 全部無事${Math.round(safe.filter(x => x === N).length / M * 100)}% 残り${med(rest).toFixed(0)}秒 つぶれ${med(crush)} 落下${med(falls)} 閉店${Math.round(closed / M * 100)}%`);
+}
