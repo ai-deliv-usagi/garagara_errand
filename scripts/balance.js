@@ -3,7 +3,8 @@ const fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
 const { newGame, step, free, GOODS, W, H, TOP, LIMIT, N, safeOf, invoice, BAN, GOAL, SLOW } = new Function(src + ';return{newGame,step,free,GOODS,W,H,TOP,LIMIT,N,safeOf,invoice,BAN,GOAL,SLOW}')();
 const M = Number(process.argv[2]) || 60, Q = 10, CX = W / Q, CY = H / Q;
-const open = [...Array(CX * CY)].map((_, i) => { const x = (i % CX + .5) * Q, y = ((i / CX | 0) + .5) * Q, [a, b] = free(x, y, 12); return Math.hypot(a - x, b - y) < .5; });
+let open = [];
+const scan = () => { open = [...Array(CX * CY)].map((_, i) => { const x = (i % CX + .5) * Q, y = ((i / CX | 0) + .5) * Q, [a, b] = free(x, y, 12); return Math.hypot(a - x, b - y) < .5; }); }; // 段ボールで通れない所は日ごとに変わる
 function field(tx, ty, r) {
   const d = Array(CX * CY).fill(1e9), q = [];
   open.forEach((o, i) => { if (o && Math.hypot((i % CX + .5) * Q - tx, ((i / CX | 0) + .5) * Q - ty) < r) { d[i] = 0; q.push(i); } });
@@ -14,8 +15,10 @@ const at = (d, x, y) => { let b = 1e9; for (const [i, j] of [[0, 0], [1, 0], [-1
 const rank = { '近い順': () => 0, '重い物から': k => GOODS[k][1] >= 2 ? 0 : 1, '重い物は最後': k => GOODS[k][1] >= 2 ? 1 : 0 };
 const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
 function play(G, f, power, cap = 99, near = power) {
+  scan(); let boxes = G.crates.length;
   let tgt = null, fd, n = 0, think = 0, jx = 0, jy = 0;
   while (!G.over && n++ < 120 * 60) {
+    if (G.crates.length !== boxes) { boxes = G.crates.length; scan(); }
     const pool = [...G.left, ...G.floor.filter(i => !i.broken)];
     if (tgt !== 'reg' && !pool.includes(tgt)) {
       const o = pool.map(i => ({ i, d: field(i.x, i.y, 36.9) })).map(o => ({ ...o, c: f(o.i.k) * 1e6 + at(o.d, G.x, G.y) })).sort((a, b) => a.c - b.c)[0];
@@ -36,13 +39,11 @@ function play(G, f, power, cap = 99, near = power) {
 const F = rank['近い順'], HV = rank['重い物から'];
 const cases = [['ずっとゆっくり・重い物から', HV, SLOW, 99, SLOW], ['棚の近くだけゆっくり・重い物から', HV, 1, 99, SLOW], ['棚の近くだけゆっくり・近い順', F, 1, 99, SLOW], ['ずっと全速・重い物から', HV, 1, 99, 1], ['ずっと全速・近い順', F, 1, 99, 1], ['1品だけで帰る', F, 1, 1, SLOW], ['5品だけで帰る', F, 1, 5, SLOW]];
 for (const [name, f, power, cap, near] of cases) {
-  const d1 = [], left = [], got = [];
-  for (let s = 0; s < M; s++) { const G = newGame(s * 7919 + 104729, 1, 0); play(G, f, power, cap, near); d1.push(G.dmg); left.push(G.t); got.push(G.over === 'paid' ? safeOf(G) : 0); }
   const days = [], debts = [], perDay = []; let clearN = 0;
   for (let s = 0; s < M; s++) {
     let debt = 0, d = 1, out = false;
     for (; d <= GOAL; d++) { const G = newGame(s * 7919 + d * 104729, d, debt); play(G, f, power, cap, near); const v = invoice(G); (perDay[d] ??= []).push(v.debt - debt); debt = v.debt; if (G.over === 'banned' || debt >= BAN) { out = true; break; } }
     if (!out) { clearN++; debts.push(debt); } else days.push(d);
   }
-  console.log(`${name}: 1日目 無事${med(got)}品 被害¥${med(d1)} 残り${med(left).toFixed(0)}秒 / クリア${Math.round(clearN / M * 100)}% 出禁の日 中央値${days.length ? med(days) : '-'} 1日の増え方 ${[1, 3, 5, 7, 10].filter(d => perDay[d]?.length > 3).map(d => d + '日目' + med(perDay[d])).join(' ')}`);
+  console.log(`${name}: クリア${Math.round(clearN / M * 100)}% 出禁の日 中央値${days.length ? med(days) : '-'} 日ごとの増減 ${perDay.map((a, d) => a.length > 3 ? d + '日' + med(a) : '').filter(Boolean).join(' ')}`);
 }
