@@ -205,15 +205,15 @@ function invoice(G){
   const a=[...m.values()].sort((p,q)=>q.yen-p.yen),x=[];
   // 残業代が連続日数で上がるのは仕様
   if(G.over==='closed')x.push([G.day>1?`残業代(${G.day}日連続)`:'店員さんの残業代',1500+(G.day-1)*400]);
-  const miss=G.over==='paid'?G.left.length+G.floor.filter(i=>!i.broken&&!i.bait).length:0;if(miss)x.push([`買い忘れ${miss}品、家族の小言`,Math.round(forgotOf(G.day)*miss*(miss+1)/100)*10]);
+  const miss=G.over==='paid'?G.left.length+G.floor.filter(i=>!i.broken&&!i.bait).length:0;const nag=miss?Math.max(miss*300,Math.round(forgotOf(G.day)*miss*(miss+1)/100)*10):0;if(miss)x.push([`買い忘れ${miss}品、家族の小言`,nag]);
   if(G.log.some(e=>e.b==='egg'))x.push(['卵を産んだ鶏への謝罪',1000]);
   if(Object.keys(G.hit).length>=3)x.push(['並べ直した人の腰痛',3800]);
   if(G.dmg>=4000)x.push(['店長の胃薬',1280]);
   if(G.dmg>=9000)x.push(['店長の有給',12000]);
   const top=a.slice(0,5),rest=a.slice(5);if(rest.length)top.push({n:'ほか'+rest.reduce((q,o)=>q+o.c,0)+'件',c:1,yen:rest.reduce((q,o)=>q+o.yen,0)});
   const L=[...top,...x.map(([n,yen])=>({n,c:1,yen,silly:1}))],sum=L.reduce((q,o)=>q+o.yen,0),ok=G.over==='paid'?safeOf(G):0;
-  // 店長の許しは累計が0になる分まで。早割は買い忘れがない日だけ、無事な品数で按分し、0より下に貯められる(後の日の貯金になる)
-  const cut=Math.min(ok*ok*PARDON,Math.max(0,G.debt+sum)),sec=Math.floor(G.t),early=ok&&!miss?Math.round(sec*EARLY*ok/N/10)*10:0;
+  // 店長の許しは累計が0になる分まで。家族の小言は店長には許せない(許すと、1〜2品あきらめて早く帰るほうが得になる)。早割は残り秒数×EARLY×(無事な品数÷10)。買い忘れがあっても按分で付き、0より下に貯められる(後の日の貯金になる)
+  const cut=Math.min(ok*ok*PARDON,Math.max(0,G.debt+sum-nag)),sec=G.t.toFixed(1),early=Math.round(sec*EARLY*ok/N);
   if(cut)L.push({n:`店長のゆるし(無事${ok}品)`,c:1,yen:-cut,good:1});
   if(early)L.push({n:`早割(残り${sec}秒)`,c:1,yen:-early,good:1});
   return{L,sum,early,net:sum-cut-early,debt:G.debt+sum-cut-early}
