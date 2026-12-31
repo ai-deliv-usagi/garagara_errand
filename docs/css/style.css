@@ -1,0 +1,492 @@
+:root {
+  color-scheme: light;
+  --bg: #1d55c4;
+  --ink: #14213d;
+  --sun: #ffd02e;
+  --red: #e2382b;
+}
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+html,
+body {
+  height: 100%;
+  overscroll-behavior: none;
+  touch-action: none;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: #fff;
+  font:
+    500 16px/1.5 "M PLUS Rounded 1c",
+    "Hiragino Maru Gothic ProN",
+    sans-serif;
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+h1,
+h2 {
+  font-family: "Dela Gothic One", "Hiragino Kaku Gothic StdN", sans-serif;
+  font-weight: 400;
+  line-height: 1.15;
+  margin: 0;
+}
+canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#hud {
+  pointer-events: none;
+}
+button {
+  font: 800 17px/1.1 inherit;
+  font-family: inherit;
+  min-height: 52px;
+  border: 0;
+  border-radius: 12px;
+  cursor: pointer;
+  color: var(--ink);
+  background: #fff;
+  padding: 0 16px;
+  touch-action: manipulation;
+}
+:focus-visible {
+  outline: 3px solid var(--sun);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+.card {
+  width: 100%;
+  max-width: 380px;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 22px;
+  padding: 20px 18px 18px;
+  text-align: center;
+  box-shadow: 0 8px 0 #0004;
+}
+#title {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #0b235890;
+}
+#title h1 {
+  font-size: clamp(21px, 6.6vw, 27px);
+  white-space: nowrap;
+}
+#title ul {
+  list-style: none;
+  margin: 14px 0 18px;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+}
+#title li {
+  padding-left: 16px;
+  position: relative;
+}
+#title li::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 0.55em;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--red);
+}
+.go {
+  background: var(--sun);
+  width: 100%;
+  font-size: 20px;
+  box-shadow: 0 5px 0 #b98a00;
+}
+.go:disabled {
+  opacity: 0.5;
+}
+#rl .good {
+  color: #1a7f45;
+  font-weight: 800;
+}
+#cum {
+  font-weight: 800;
+  font-size: 14px;
+  text-align: left;
+  margin: -4px 0 10px;
+}
+#cum div {
+  height: 16px;
+  border-radius: 8px;
+  background: #dfe5f0;
+  overflow: hidden;
+  margin-top: 3px;
+}
+#cum i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--red);
+  transition: width 0.6s;
+}
+#rumor {
+  font-weight: 800;
+  font-size: 15px;
+  margin: 0 0 10px;
+  background: #fff3c4;
+  border-radius: 10px;
+  padding: 7px 10px;
+  line-height: 1.35;
+}
+kbd {
+  display: inline-block;
+  font: 800 14px/1 inherit;
+  font-family: inherit;
+  padding: 7px 9px;
+  margin-right: 4px;
+  border-radius: 8px;
+  background: #eef2fa;
+  box-shadow: 0 3px 0 #aeb9cf;
+}
+kbd.y {
+  background: var(--sun);
+  box-shadow: 0 3px 0 #b98a00;
+}
+.ctl {
+  display: none;
+  grid-template-columns: auto 1fr;
+  gap: 9px 10px;
+  align-items: center;
+  text-align: left;
+  margin: 14px 0 0;
+  padding: 12px;
+  border-radius: 14px;
+  background: #dfe8fa;
+  font-weight: 800;
+  font-size: 15px;
+}
+.ctl dd {
+  margin: 0;
+}
+[data-dev="pc"] .ctl.pc,
+[data-dev="touch"] .ctl.touch {
+  display: grid;
+}
+.note {
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+.follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  margin-top: 12px;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.follow svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+  flex: none;
+}
+.btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  border-radius: 12px;
+  color: var(--ink);
+  font-weight: 800;
+  text-decoration: none;
+  white-space: nowrap;
+}
+#fin {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px 16px;
+  background: #0b2358b8;
+  overflow: auto;
+  touch-action: pan-y;
+}
+#fin .card {
+  padding: 18px 16px 14px;
+}
+#fin p {
+  margin: 0;
+}
+#fk {
+  font-weight: 800;
+  font-size: 15px;
+}
+#fh {
+  font-size: clamp(27px, 8.6vw, 36px);
+  color: var(--red);
+  margin: 2px 0 6px;
+  word-break: keep-all;
+}
+#fin.win #fh {
+  color: #b57900;
+}
+#fr {
+  font-weight: 800;
+  font-size: 18px;
+}
+#fs {
+  font-weight: 800;
+  font-size: 14px;
+  color: #7a3fd0;
+}
+#fs:empty {
+  display: none;
+}
+#fy {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 800;
+  margin-top: 8px;
+}
+#fy b {
+  font:
+    400 30px/1.1 "Dela Gothic One",
+    sans-serif;
+  color: var(--red);
+}
+#fb {
+  display: grid;
+  grid-template-columns: repeat(10, 1fr);
+  gap: 4px;
+  height: 84px;
+  margin-top: 6px;
+}
+#fb div {
+  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+#fb i {
+  width: 100%;
+  border-bottom: 2px solid var(--ink);
+  box-sizing: content-box;
+  background: #7cc0ff;
+  border-radius: 4px 4px 0 0;
+}
+#fb .x i {
+  background: var(--red);
+}
+#fb .no {
+  opacity: 0.3;
+}
+#fl {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 800;
+}
+#fin .row {
+  margin-top: 12px;
+}
+#fin .row > * {
+  flex: 1 1 0;
+  padding: 0 4px;
+  font-size: 15px;
+}
+#fin .row .go {
+  font-size: 17px;
+}
+@media (max-height: 620px) {
+  #title ul {
+    margin: 10px 0 12px !important;
+    gap: 5px !important;
+    font-size: 14px;
+  }
+  .ctl {
+    margin-top: 8px;
+    padding: 9px;
+    gap: 7px 10px;
+    font-size: 14px;
+  }
+  #title .card {
+    padding: 14px 16px 10px;
+  }
+  .follow {
+    margin-top: 8px;
+    min-height: 34px;
+  }
+  #fb {
+    height: 62px;
+  }
+}
+#res {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 16px max(16px, env(safe-area-inset-bottom));
+}
+#hl {
+  font-size: 25px;
+  text-wrap: balance;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+#sum {
+  font-weight: 800;
+  font-size: 15px;
+  margin: 4px 0 8px;
+}
+#res .card {
+  padding: 14px 16px 16px;
+  position: relative;
+}
+#rl {
+  list-style: none;
+  margin: 0;
+  padding: 6px 0;
+  border-block: 2px dashed #9aa6bd;
+  font-size: 14px;
+  line-height: 1.6;
+  min-height: 34px;
+}
+#rl li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+#rl b {
+  font-variant-numeric: tabular-nums;
+}
+#rl .silly {
+  color: var(--red);
+  font-weight: 800;
+}
+#tot {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-weight: 800;
+  margin: 6px 0 12px;
+}
+#tot b {
+  font:
+    400 32px/1.1 "Dela Gothic One",
+    sans-serif;
+  color: var(--red);
+  font-variant-numeric: tabular-nums;
+}
+#st {
+  position: absolute;
+  right: 6px;
+  top: -46px;
+  border: 5px solid var(--red);
+  color: var(--red);
+  background: #fffffff2;
+  border-radius: 12px;
+  padding: 4px 12px;
+  font:
+    400 25px/1.2 "Dela Gothic One",
+    sans-serif;
+  transform: rotate(8deg);
+}
+#st.on {
+  animation: st 0.28s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+@keyframes st {
+  from {
+    transform: rotate(-14deg) scale(3);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #st.on {
+    animation: none;
+  }
+}
+@media (max-height: 660px) {
+  #rl {
+    font-size: 12.5px;
+    line-height: 1.45;
+  }
+  #hl {
+    font-size: 20px !important;
+  }
+  #tot b {
+    font-size: 26px;
+  }
+}
+.row {
+  display: flex;
+  gap: 8px;
+}
+.row button {
+  flex: 1;
+  width: auto;
+}
+.line {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+#toss {
+  position: fixed;
+  right: 14px;
+  bottom: max(70px, calc(env(safe-area-inset-bottom) + 60px));
+  min-width: 88px;
+  min-height: 72px;
+  border-radius: 20px;
+  background: var(--sun);
+  font-size: 19px;
+  box-shadow: 0 5px 0 #b98a00;
+  touch-action: none;
+}
+#toss:active {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #b98a00;
+}
+#toss.off {
+  opacity: 0.45;
+}
+#snd {
+  position: fixed;
+  right: 10px;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  min-height: 44px;
+  font-size: 13px;
+  padding: 0 10px;
+  background: #0b2358b0;
+  color: #fff;
+}

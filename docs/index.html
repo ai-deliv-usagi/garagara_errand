@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>ガラガラおつかい 3D</title>
+    <meta
+      name="claude:search"
+      content="閉店前のスーパーを3Dで走り回るブラウザゲーム。カートを押して10品を高く積み上げ、崩さずにレジへ運ぶ。荷物は前後左右に揺れて落ち、卵の上に米を載せるとつぶれる。明るい青と黄色の店内。バランス、積み上げ、ドタバタ系3Dアクション。"
+    />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;800&display=swap"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <canvas id="c" aria-label="3Dのスーパーの店内"></canvas><canvas id="hud" aria-hidden="true"></canvas>
+    <button id="toss" hidden>投げる</button>
+    <button id="snd">音ON</button>
+    <div id="title">
+      <div class="card">
+        <h1>出禁にならず、10日通え!</h1>
+        <dl class="ctl pc">
+          <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt>
+          <dd>走る</dd>
+          <dt><kbd>Shift</kbd></dt>
+          <dd>押す間はゆっくり</dd>
+          <dt><kbd>Space</kbd></dt>
+          <dd>荷物を投げる</dd>
+        </dl>
+        <dl class="ctl touch">
+          <dt><kbd>なぞる</kbd></dt>
+          <dd>その向きへ走る</dd>
+          <dt><kbd>小さくなぞる</kbd></dt>
+          <dd>ゆっくり</dd>
+          <dt><kbd class="y">投げる</kbd></dt>
+          <dd>右下のボタン</dd>
+        </dl>
+        <ul>
+          <li>10品を積んで、閉店前に<b>黄色いレジ</b>へ</li>
+          <li>壊すと被害額がたまる。<b>合計3万円で出禁</b></li>
+          <li>荷物を投げると、<b>おばちゃんが釣れる</b></li>
+        </ul>
+        <button class="go" id="go" disabled>準備中…</button>
+        <p class="note" id="bestT" hidden></p>
+        <a
+          class="follow"
+          href="https://x.com/intent/follow?screen_name=ai_deliv_usagi"
+          target="_blank"
+          rel="noopener"
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.5 22H3.4l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"
+            /></svg
+          ><span>作者 @ai_deliv_usagi をフォロー</span></a
+        >
+      </div>
+    </div>
+    <div id="fin" hidden>
+      <div class="card">
+        <p id="fk"></p>
+        <h2 id="fh"></h2>
+        <p id="fr"></p>
+        <p id="fs"></p>
+        <div id="fy"><span>被害総額</span><b></b></div>
+        <div id="fb" role="img" aria-label="日ごとの被害額の棒グラフ"></div>
+        <ul id="fl"></ul>
+        <p class="note" id="bestR"></p>
+        <div class="row">
+          <button class="go" id="fa">もう一回</button><button class="line" id="ft">タイトルへ</button
+          ><a class="btn line" id="share" target="_blank" rel="noopener">シェア</a>
+        </div>
+        <a
+          class="follow"
+          href="https://x.com/intent/follow?screen_name=ai_deliv_usagi"
+          target="_blank"
+          rel="noopener"
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.5 22H3.4l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"
+            /></svg
+          ><span>作者 @ai_deliv_usagi をフォロー</span></a
+        >
+      </div>
+    </div>
+    <div id="res" hidden>
+      <div class="card">
+        <div id="st" hidden></div>
+        <h2 id="hl"></h2>
+        <p id="sum"></p>
+        <ul id="rl"></ul>
+        <div id="tot"><span>今日の合計</span><b id="yen">¥0</b></div>
+        <div id="cum">
+          <span id="ct"></span>
+          <div><i id="cb"></i></div>
+        </div>
+        <p id="rumor" hidden></p>
+        <div class="row">
+          <button class="go" id="again">もう一回</button><button class="line" id="other">最初から</button>
+        </div>
+      </div>
+    </div>
+    <script
+      src="https://cdn.jsdelivr.net/npm/three@0.158.0/build/three.min.js"
+      onerror="document.getElementById('go').textContent = '3Dの部品を読み込めませんでした'"
+    ></script>
+    <script type="module" src="js/main.js"></script>
+  </body>
+</html>
