@@ -8,7 +8,7 @@ const makeRenderer = () => {
     return new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
   } catch (e) {
     // 3D(WebGL)が使えない端末。「準備中…」のまま待たせない
-    $('go').textContent = 'この端末では3Dを表示できません';
+    $('go').textContent = '3Dを表示できない端末です';
     throw e;
   }
 };
