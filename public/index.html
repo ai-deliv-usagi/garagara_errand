@@ -16,11 +16,14 @@ button{font:800 17px/1.1 inherit;font-family:inherit;min-height:52px;border:0;bo
 [hidden]{display:none!important}
 .card{width:100%;max-width:380px;background:#fff;color:var(--ink);border-radius:22px;padding:20px 18px 18px;text-align:center;box-shadow:0 8px 0 #0004}
 #title{position:fixed;inset:0;display:grid;place-items:center;padding:16px;background:#0b235890}
-#title h1{font-size:28px}
+#title h1{font-size:clamp(21px,6.6vw,27px);white-space:nowrap}
 #title ul{list-style:none;margin:14px 0 18px;padding:0;display:grid;gap:8px;text-align:left}
 #title li{padding-left:16px;position:relative}
 #title li::before{content:"";position:absolute;left:2px;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--red)}
 .go{background:var(--sun);width:100%;font-size:20px;box-shadow:0 5px 0 #b98a00}.go:disabled{opacity:.5}
+#rl .good{color:#1a7f45;font-weight:800}
+#cum{font-weight:800;font-size:14px;text-align:left;margin:-4px 0 10px}#cum div{height:16px;border-radius:8px;background:#dfe5f0;overflow:hidden;margin-top:3px}#cum i{display:block;height:100%;width:0;background:var(--red);transition:width .6s}
+#rumor{font-weight:800;font-size:15px;margin:0 0 10px;background:#fff3c4;border-radius:10px;padding:7px 10px;line-height:1.35}
 #res{position:fixed;left:0;right:0;bottom:0;display:grid;place-items:center;padding:0 16px max(16px,env(safe-area-inset-bottom))}
 #hl{font-size:25px;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
 #sum{font-weight:800;font-size:15px;margin:4px 0 8px}
@@ -40,11 +43,11 @@ button{font:800 17px/1.1 inherit;font-family:inherit;min-height:52px;border:0;bo
 <canvas id="c" aria-label="3Dのスーパー。指でなぞってカートを動かす"></canvas><canvas id="hud" aria-hidden="true"></canvas>
 <button id="snd">音ON</button>
 <div id="title"><div class="card">
-<h1>閉店まで30秒!</h1>
-<ul><li id="how">画面をなぞってカートを動かす</li><li>商品にぶつかると<b>上に積まれる</b></li><li>つぶす、落とす、突っ込むと<b>被害総額</b>に加算</li><li>閉店前にレジへ。<b>途中で切り上げてもいい</b></li></ul>
+<h1>出禁まで、何日通える?</h1>
+<ul><li id="how">画面をなぞってカートを動かす</li><li>商品にぶつかると<b>上に積まれる</b></li><li>壊すと被害額がたまる。<b>合計5万円で出禁</b></li><li>閉店前にレジへ。無事な品で<b>少し許される</b></li></ul>
 <button class="go" id="go" disabled>準備中…</button></div></div>
-<div id="res" hidden><div class="card"><div id="st" hidden></div><h2 id="hl"></h2><p id="sum"></p><ul id="rl"></ul><div id="tot"><span>被害総額</span><b id="yen">¥0</b></div>
-<div class="row"><button class="go" id="again">もう一回</button><button class="line" id="other">別の売り場</button></div></div></div>
+<div id="res" hidden><div class="card"><div id="st" hidden></div><h2 id="hl"></h2><p id="sum"></p><ul id="rl"></ul><div id="tot"><span>今日の被害</span><b id="yen">¥0</b></div><div id="cum"><span id="ct"></span><div><i id="cb"></i></div></div><p id="rumor" hidden></p>
+<div class="row"><button class="go" id="again">もう一回</button><button class="line" id="other">最初から</button></div></div></div>
 <script>
 /* ---------- 遊びの計算(画面に触らない) ---------- */
 const W=400,TOP=88,H=TOP+620,LIMIT=30,R=15,N=10,PICK=42,ASSIST=34,GAIN=.015;   // PICK: 商品を取れる距離 ASSIST: 角を自動でよける幅 GAIN: 揺れやすさ
@@ -66,7 +69,14 @@ function makeStore(seed){
     const kinds=shuf([...shuf(HEAVY,r).slice(0,3),...shuf(FRAG,r).slice(0,4),...shuf(SOLID,r).slice(0,3)],r);
     const flip=r()<.5;return{seed,items:s.map((p,i)=>({...p,k:kinds[i]})),S:flip?363:37,E:flip?37:363}}
 }
-function newGame(seed){const st=makeStore(seed);return{st,left:st.items.map(i=>({...i})),floor:[],stack:[],x:st.S,y:TOP+596,vx:0,vy:0,sx:0,sz:0,vsx:0,vsz:0,t:LIMIT,cool:0,over:null,log:[],lost:[],bill:[],hit:{},dmg:0}}
+// ---- 日ごとの店。2日目から濡れた床、3日目からおばちゃん、4日目から閉店が早まる
+const BAN=50000,PARDON=400,AX=[37,200,363],AY=[TOP+78,TOP+304,TOP+531];   // BAN: 累計この額で出禁 PARDON: 無事1品で店長が許す額
+const limitOf=d=>Math.max(20,LIMIT-Math.max(0,d-3)*1.5),wetOf=d=>d<2?0:Math.min(7,d+1),auntOf=d=>d<3?0:Math.min(5,d-2);
+function hazards(seed,d,S){
+  const r=rng(seed^0x5bd1e995),spots=shuf(AX.flatMap(x=>[...AY.map(y=>[x,y]),[x,TOP+190],[x,TOP+418]]).concat(AY.map(y=>[118,y]),AY.map(y=>[282,y])),r).filter(([x,y])=>Math.hypot(x-S,y-TOP-596)>110);
+  const aunts=[];for(let i=0;i<auntOf(d);i++){const a=i%3,b=i%2;aunts.push({x:AX[a],y:AY[b],tx:AX[a],ty:AY[b],i:a,j:b,vx:0,vy:0,cd:0,id:i})}
+  return{wet:spots.slice(0,wetOf(d)).map(([x,y])=>({x,y,r:33})),aunts}}
+function newGame(seed,day=1,debt=0){const st=makeStore(seed);return{st,day,debt,...hazards(seed,day,st.S),left:st.items.map(i=>({...i})),floor:[],stack:[],x:st.S,y:TOP+596,vx:0,vy:0,sx:0,sz:0,vsx:0,vsz:0,t:limitOf(day),slip:0,cool:0,over:null,log:[],lost:[],bill:[],hit:{},dmg:0}}
 const kgOf=G=>G.stack.reduce((a,i)=>a+GOODS[i.k][1],0),hOf=i=>i.bad?6:GOODS[i.k][2];
 const high=G=>G.stack.reduce((a,i)=>a+hOf(i),0);
 function hurt(G,n,yen,ev){G.bill.push({n,yen});G.dmg+=yen;ev.push({e:'yen',yen})}
@@ -83,7 +93,8 @@ function drop(G,ev){
 // jx,jy: 操作の向きと強さ(長さ0〜1)
 function step(G,jx,jy,dt){
   const ev=[];if(G.over)return ev;
-  const kg=kgOf(G),vm=225/(1+kg*.055),a=15/(1+kg*.07),ox=G.vx,oy=G.vy;
+  const kg=kgOf(G),vm=225/(1+kg*.055),wet=G.wet.some(w=>Math.hypot(w.x-G.x,w.y-G.y)<w.r),a=(wet?1.7:15)/(1+kg*.07),ox=G.vx,oy=G.vy;
+  if(wet&&!G.slip&&Math.hypot(G.vx,G.vy)>70){ev.push({e:'slip'});G.vsx+=(Math.random()-.5)*2.4;G.vsz+=(Math.random()-.5)*2.4}G.slip=wet?1:0;
   G.vx+=(jx*vm-G.vx)*Math.min(1,a*dt);G.vy+=(jy*vm-G.vy)*Math.min(1,a*dt);
   const wx=G.x+G.vx*dt,wy=G.y+G.vy*dt;[G.x,G.y]=free(wx,wy,R);
   let nx=G.x-wx,ny=G.y-wy,d=Math.hypot(nx,ny);
@@ -106,6 +117,16 @@ function step(G,jx,jy,dt){
   l=Math.hypot(G.sx,G.sz);if(l>.6){G.sx*=.6/l;G.sz*=.6/l}
   for(let n=G.left.length;n--;){const i=G.left[n];if(Math.hypot(i.x-G.x,i.y-G.y)<PICK){G.left.splice(n,1);push(G,{k:i.k},ev)}}
   for(let n=G.floor.length;n--;){const i=G.floor[n];i.age+=dt;if(!i.broken&&i.age>.9&&Math.hypot(i.x-G.x,i.y-G.y)<28){G.floor.splice(n,1);push(G,{k:i.k},ev)}}
+  // おばちゃん: 通路の交差点から交差点へ歩き続ける。ぶつかると、こっちだけが飛ばされる
+  for(const o of G.aunts){
+    const dx=o.tx-o.x,dy=o.ty-o.y,l=Math.hypot(dx,dy),sp=62+G.day*6;o.cd-=dt;
+    if(l<3){const n=[[1,0],[-1,0],[0,1],[0,-1]].map(([p,q])=>[o.i+p,o.j+q]).filter(([p,q])=>p>=0&&p<3&&q>=0&&q<3&&!(p===o.pi&&q===o.pj)),[p,q]=n[Math.random()*n.length|0];o.pi=o.i;o.pj=o.j;o.i=p;o.j=q;o.tx=AX[p];o.ty=AY[q]}
+    else{o.vx=dx/l*sp;o.vy=dy/l*sp;o.x+=o.vx*dt;o.y+=o.vy*dt}
+    const ex=G.x-o.x,ey=G.y-o.y,e=Math.hypot(ex,ey)||1;
+    if(e<31){[G.x,G.y]=free(o.x+ex/e*31,o.y+ey/e*31,R);const v=Math.max(0,-(G.vx*ex+G.vy*ey)/e)+sp;
+      if(o.cd<=0){o.cd=1.1;G.vx=ex/e*190;G.vy=ey/e*190;ev.push({e:'aunt',o,v});if(v>150)hurt(G,'おばちゃんの荷物',680,ev)}}
+  }
+  if(G.debt+G.dmg>=BAN){G.over='banned';ev.push({e:'end'});return ev}
   const b=Math.ceil(G.t);G.t-=dt;if(Math.ceil(G.t)<b)ev.push({e:'sec',n:b-1});
   if(G.t<=0){G.t=0;G.over='closed';ev.push({e:'end'})}
   else if(G.stack.length&&Math.abs(G.x-G.st.E)<30&&G.y>TOP+572){G.over='paid';ev.push({e:'end'})}
@@ -115,19 +136,22 @@ function step(G,jx,jy,dt){
 function invoice(G){
   const m=new Map();for(const{n,yen}of G.bill){const o=m.get(n)||{n,c:0,yen:0};o.c++;o.yen+=yen;m.set(n,o)}
   const a=[...m.values()].sort((p,q)=>q.yen-p.yen),x=[];
-  if(G.over==='closed')x.push(['店員さんの残業代',2400]);
+  if(G.over==='closed')x.push([G.day>1?`残業代(${G.day}日連続)`:'店員さんの残業代',2400+(G.day-1)*1200]);
   if(G.log.some(e=>e.b==='egg'))x.push(['卵を産んだ鶏への謝罪',1000]);
   if(Object.keys(G.hit).length>=3)x.push(['並べ直した人の腰痛',3800]);
   if(G.dmg>=4000)x.push(['店長の胃薬',1280]);
   if(G.dmg>=9000)x.push(['店長の有給',12000]);
   const top=a.slice(0,5),rest=a.slice(5);if(rest.length)top.push({n:'ほか'+rest.reduce((q,o)=>q+o.c,0)+'件',c:1,yen:rest.reduce((q,o)=>q+o.yen,0)});
-  const L=[...top,...x.map(([n,yen])=>({n,c:1,yen,silly:1}))];return{L,sum:L.reduce((q,o)=>q+o.yen,0)};
+  const L=[...top,...x.map(([n,yen])=>({n,c:1,yen,silly:1}))],sum=L.reduce((q,o)=>q+o.yen,0),ok=G.over==='paid'?safeOf(G):0;
+  if(ok)L.push({n:`店長のゆるし(無事${ok}品)`,c:1,yen:-ok*PARDON,good:1});
+  return{L,sum,debt:Math.max(0,G.debt+sum-ok*PARDON)}
 }
-const STAMP=[[30000,'歩く災害'],[18000,'伝説の出禁'],[9000,'出禁'],[5000,'店長がマーク中'],[2500,'要注意人物'],[1,'ややドジ'],[0,'神客']];
-const stampOf=y=>STAMP.find(o=>y>=o[0])[1],yen=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const STAMP=[[18000,'店長、放心'],[9000,'店長、激怒'],[5000,'店長がマーク中'],[2500,'要注意人物'],[1,'ややドジ'],[0,'神客']];
+const stampOf=y=>STAMP.find(o=>y>=o[0])[1],yen=n=>(n<0?'−':'')+'¥'+Math.abs(Math.round(n)).toLocaleString('ja-JP');
 const safeOf=G=>G.stack.filter(i=>!i.bad).length;
 function headline(G){
   const n=k=>GOODS[k][0],c=G.log.filter(e=>e.e==='crush'),s=G.log.filter(e=>e.e==='splat'),ok=safeOf(G);
+  if(G.over==='banned')return`${G.day}日目、つまみ出された`;
   if(G.over==='closed'){const d=Math.max(1,Math.round(Math.hypot(G.x-G.st.E,G.y-TOP-596)/40));return d<=4?`閉店!レジまであと${d}歩…`:'閉店。何も買えなかった'}
   if(ok===N)return G.t<4?'滑り込みで全部無事!':'全部無事!見事なおつかい';
   if(c.length+s.length>=4)return'おつかい大惨事';
@@ -142,7 +166,7 @@ if(!self.THREE)document.getElementById("go").textContent="3Dの部品を読み�
 {
 const $=i=>document.getElementById(i),INK='#14213d',FONT='"M PLUS Rounded 1c",sans-serif',BIG='"Dela Gothic One",sans-serif';
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches,hv=$('hud'),g=hv.getContext('2d');
-let G,cardH=300,shown=0,kick=0,pa=null,said={},mode='title',joy=null,keys={},fl=[],bits=[],shake=0,seed=Math.random()*2**31|0,rat=0,clock=0,warn=0,VW=390,VH=700,yaw=Math.PI,endT=0;
+let G,cardH=300,shown=0,kick=0,pa=null,said={},day=1,debt=0,bestDay=0,next=null,mode='title',joy=null,keys={},fl=[],bits=[],shake=0,seed=Math.random()*2**31|0,rat=0,clock=0,warn=0,VW=390,VH=700,yaw=Math.PI,endT=0;
 /* ---------- 音 ---------- */
 let ac=null,mute=false,mel=[];
 const wake=()=>{try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}};
@@ -254,6 +278,13 @@ function buildCart(){
 // 足元の矢印(向きと強さ)
 const mk=(geo,o)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:'#e2382b',transparent:true,opacity:o,depthTest:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.renderOrder=3;sc.add(m);return m};
 const arrow=mk(new T.ShapeGeometry(new T.Shape([[-9,34],[0,52],[9,34],[0,39]].map(p=>new T.Vector2(...p)))),.85);
+const wetG=new T.Group(),auntG=new T.Group();sc.add(wetG,auntG);
+const water=new T.MeshPhongMaterial({color:'#4db4ff',transparent:true,opacity:.62,shininess:160,specular:'#ffffff'});
+function makeWet(w){const o=new T.Group(),d=new T.Mesh(new T.CircleGeometry(w.r,28),water);d.rotation.x=-Math.PI/2;d.position.y=.9;const e=new T.Mesh(new T.CircleGeometry(w.r*.55,20),water);e.rotation.x=-Math.PI/2;e.position.set(w.r*.7,.8,w.r*.45);o.add(d,e,P(BOX,'#ffd02e',-3,9,-6,15,18,1.6,-.28),P(BOX,'#ffd02e',-3,9,-1,15,18,1.6,.28),P(BALL,INK,-3,11,.6,5,6,1.4,.28));o.position.set(w.x,0,w.y);return o}
+function makeAunt(k){const c=['#8b5cf6','#e0559a','#2f9e8f'][k%3],o=new T.Group();
+  o.add(P(CYL,c,0,17,0,24,24,20),P(CYL,'#fff',0,15,-8,16,16,6),P(BALL,'#ffd9b8',0,36,0,17),P(BOX,INK,-4,37,-8.2,4,2.4,1),P(BOX,INK,4,37,-8.2,4,2.4,1),P(BALL,'#e2382b',0,31.5,-8,5,2.5,2));
+  for(let i=0;i<9;i++){const a=i*.7;o.add(P(BALL,k%2?'#8a5a9c':'#5a4a44',Math.cos(a)*7,43+(i%3),Math.sin(a)*7+2,10))}o.add(P(BALL,k%2?'#8a5a9c':'#5a4a44',0,46,2,14));
+  o.add(P(BOX,'#2f9e8f',0,17,-26,22,12,20),P(BOX,INK,0,22,-14,20,2.5,2.5),P(BALL,'#79c143',-4,25,-26,11,9,16),P(BOX,'#ffe6b3',6,25,-24,7,12,7));for(const x of[-9,9])for(const z of[-19,-33])o.add(P(CYL,INK,x,4,z,2.5,8,8,0,0,0));return o}
 /* ---------- 飛び散り ---------- */
 const BN=90,bi=new T.InstancedMesh(new T.SphereGeometry(1,6,5),new T.MeshLambertMaterial(),BN);bi.frustumCulled=false;const _m=new T.Matrix4(),_c=new T.Color();for(let i=0;i<BN;i++)bi.setColorAt(i,_c.set('#fff'));sc.add(bi);
 function burst(x,y,z,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.3,v=30+Math.random()*130;bits.push({x,y,z,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:60+Math.random()*150,r:1.5+Math.random()*3.5,c,l:.7+Math.random()*.6})}bits=bits.slice(-BN)}
@@ -274,7 +305,7 @@ const obj=(i,parent)=>{let o=objs.get(i);if(!o){o=make[i.k]();objs.set(i,o)}if(o
 function gone(i){const o=objs.get(i);o?.removeFromParent();objs.delete(i)}
 function reset(){for(const o of objs.values())o.removeFromParent();objs.clear();pickG.clear();floorG.clear();stackG.clear();
   for(const i of G.left){const p=new T.Group(),h=GOODS[i.k][1]>=2,o=make[i.k]();o.scale.setScalar(1.12);const d=P(CYL,h?'#e2382b':'#ffffff',0,1,0,40,2,40);p.add(d,o);if(h){const t=spr(GOODS[i.k][1]+'kg','#e2382b','#fff');t.scale.set(30,15,1);t.position.set(0,41,0);p.add(t)}p.position.set(i.x,31,i.y);p.userData={o};i.g=p;pickG.add(p)}
-  reg.position.set(G.st.E,0,TOP+593);yaw=0;shelves.forEach(s=>s.o.visible=true);sides.visible=true;chunks=[];stock.forEach(k=>k.on||put(k,1))}
+  wetG.clear();auntG.clear();G.wet.forEach(w=>wetG.add(makeWet(w)));G.aunts.forEach(a=>{const o=makeAunt(a.id);o.userData.a=a;auntG.add(o)});reg.position.set(G.st.E,0,TOP+593);yaw=0;shelves.forEach(s=>s.o.visible=true);sides.visible=true;chunks=[];stock.forEach(k=>k.on||put(k,1))}
 /* ---------- 毎フレーム ---------- */
 const ht=()=>high(G),v3=new T.Vector3(),look=new T.Vector3(),want=new T.Vector3(),wl=new T.Vector3(),ax=new T.Vector3();
 let camReady=false;
@@ -293,6 +324,7 @@ function sync(dt){
   bits.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vy-=420*dt;if(b.y<1.5){b.y=1.5;b.vx*=.8;b.vz*=.8;b.vy=0}b.l-=dt});bits=bits.filter(b=>b.l>0);
   for(let i=0;i<BN;i++){const b=bits[i];if(b){_m.makeScale(b.r,b.r,b.r).setPosition(b.x,b.y,b.z);bi.setColorAt(i,_c.set(b.c))}else _m.makeScale(0,0,0);bi.setMatrixAt(i,_m)}bi.instanceMatrix.needsUpdate=true;bi.instanceColor.needsUpdate=true;
   const pw=mode==='play'?Math.hypot(...inp):0;arrow.visible=pw>.05;if(arrow.visible){arrow.position.set(G.x,2,G.y);arrow.rotation.z=Math.atan2(-inp[0],-inp[1]);const q=.7+.45*pw;arrow.scale.set(q,q,1)}
+  for(const o of auntG.children){const a=o.userData.a,w=Math.atan2(-a.vx,-a.vy);let d=w-o.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.rotation.y+=d*Math.min(1,dt*7);const hop=mode==='play'&&!still?Math.abs(Math.sin(clock*11+a.id)):0;o.position.set(a.x,hop*3,a.y);o.rotation.z=still?0:Math.sin(clock*11+a.id)*.07}
   fly(dt);
   // 明るさ: 閉店が近いと暗くなる
   const dark=mode==='end'&&G.over==='closed'?.62:mode==='play'&&G.t<10?.38*(1-G.t/10):0;hemi.intensity+=(1.75*(1-dark)-hemi.intensity)*Math.min(1,dt*4);sun.intensity+=(1.7*(1-dark)-sun.intensity)*Math.min(1,dt*4);
@@ -310,17 +342,19 @@ function hudDraw(){
   const d=hv.width/VW;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,VW,VH);
   if(mode==='play'){
     const lo=G.t<=10,w=Math.min(VW-16,460),x0=(VW-w)/2;rr(g,x0,8,w,84,16,'#0b2358c0');
-    tx(g,'閉店まで',x0+12,22,13,'#fff','left');g.font=`${lo?46:40}px ${BIG}`;g.textAlign='left';g.fillStyle=lo?'#ffd02e':'#fff';g.fillText(Math.ceil(G.t),x0+12,58);
+    tx(g,G.day+'日目 閉店',x0+12,22,13,'#fff','left');g.font=`${lo?46:40}px ${BIG}`;g.textAlign='left';g.fillStyle=lo?'#ffd02e':'#fff';g.fillText(Math.ceil(G.t),x0+12,58);
     const cw=(w-104)/5;G.st.items.forEach((i,n)=>{const x=x0+98+cw*(n%5+.35),y=30+(n/5|0)*38,s=G.stack.find(o=>o.k===i.k),l=G.lost.includes(i.k);g.globalAlpha=s||l?1:.45;g.save();g.translate(x,y);if(s?.bad){g.scale(1.1,.3);el(g,0,12,19,16,splat[i.k])}else g.scale(.85,.85);art[i.k](g);g.restore();g.globalAlpha=1;if(s&&!s.bad)ln(g,[[x+6,y+5],[x+11,y+11],[x+20,y-3]],'#ffd02e',4);else if(s||l){ln(g,[[x-12,y-12],[x+12,y+12]],'#ff6b5e',4);ln(g,[[x+12,y-12],[x-12,y+12]],'#ff6b5e',4)}});
     // 被害総額
-    if(G.dmg){shown+=(G.dmg-shown)*.2;if(G.dmg-shown<1)shown=G.dmg;const z=30*(1+kick*.5);g.font=`${z}px ${BIG}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=8;g.lineJoin='round';g.strokeStyle='#fff';const t='被害 '+yen(shown);g.strokeText(t,VW/2,118);g.fillStyle='#e2382b';g.fillText(t,VW/2,118)}
+    {const all=G.debt+G.dmg,gw=w-24,q=Math.min(1,shown/BAN),z=22*(1+kick*.45);shown+=(all-shown)*.2;if(Math.abs(all-shown)<1)shown=all;
+     rr(g,x0,96,w,34,12,'#0b2358c0');rr(g,x0+12,104,gw,18,9,'#3a5596');if(q>.01)rr(g,x0+12,104,Math.max(18,gw*q),18,9,q>.7&&!still&&Math.sin(clock*14)>0?'#ff8a7e':'#e2382b');
+     g.font=`${z}px ${BIG}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=6;g.lineJoin='round';g.strokeStyle=INK;const t='被害 '+yen(shown);g.strokeText(t,VW/2,114);g.fillStyle='#fff';g.fillText(t,VW/2,114);g.textAlign='right';g.font=`800 13px ${FONT}`;g.lineWidth=4;g.strokeText('出禁',x0+w-18,114);g.fillText('出禁',x0+w-18,114)}
     if(pa){const w=Math.min(VW-16,440),x=(VW-w)/2;rr(g,x,142,w,40,10,'#ffd02e');g.font=`800 13px ${FONT}`;let z=17;do{g.font=`800 ${z}px ${FONT}`}while(g.measureText('店内放送  '+pa.s).width>w-24&&--z>11);g.textAlign='center';g.fillStyle=INK;g.fillText('店内放送  '+pa.s,VW/2,163)}
     // 小さな地図
     const q=.19,mw=W*q,mh=(H-TOP)*q,mx=12,my=VH-mh-14;g.save();g.translate(mx,my);rr(g,-5,-5,mw+10,mh+10,8,'#0b2358c0');for(const[x,y,a,b]of BLOCKS)rr(g,x*q,(y-TOP)*q,a*q,b*q,2,'#7f97c4');rr(g,(G.st.E-34)*q,(566)*q,68*q,54*q,2,'#ffd02e');
-    for(const i of G.left)el(g,i.x*q,(i.y-TOP)*q,4,4,GOODS[i.k][1]>=2?'#ff5a4a':'#fff');for(const i of G.floor)if(!i.broken)el(g,i.x*q,(i.y-TOP)*q,3,3,'#8fe08a');el(g,G.x*q,(G.y-TOP)*q,5.5,5.5,INK);el(g,G.x*q,(G.y-TOP)*q,4,4,'#ffd02e');g.restore();
+    for(const o of G.wet)el(g,o.x*q,(o.y-TOP)*q,5,5,'#5bb8ff');for(const o of G.aunts)el(g,o.x*q,(o.y-TOP)*q,4.5,4.5,'#c46bff');for(const i of G.left)el(g,i.x*q,(i.y-TOP)*q,4,4,GOODS[i.k][1]>=2?'#ff5a4a':'#fff');for(const i of G.floor)if(!i.broken)el(g,i.x*q,(i.y-TOP)*q,3,3,'#8fe08a');el(g,G.x*q,(G.y-TOP)*q,5.5,5.5,INK);el(g,G.x*q,(G.y-TOP)*q,4,4,'#ffd02e');g.restore();
     if(joy){g.globalAlpha=.3;el(g,joy.x,joy.y,42,42,'#fff');g.globalAlpha=.8;el(g,joy.x+joy.dx*38,joy.y+joy.dy*38,19,19,INK);g.globalAlpha=1}
   }
-  for(const f of fl){const[a,b]=f.ui?[VW/2,VH*.45]:scr(f.x,f.y,f.z),t=Math.max(0,.12-(f.l0-f.l))/.12;g.globalAlpha=Math.min(1,f.l*2.5);g.font=`${f.s2*(1+t*.6)}px ${BIG}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=8;g.lineJoin='round';g.strokeStyle='#fff';const w=g.measureText(f.s).width/2+8,x=Math.max(w,Math.min(VW-w,a)),y=Math.max(pa?205:150,b-(f.l0-f.l)*40);g.strokeText(f.s,x,y);g.fillStyle=f.c;g.fillText(f.s,x,y);g.globalAlpha=1}
+  for(const f of fl){const[a,b]=f.ui?[VW/2,VH*.45]:scr(f.x,f.y,f.z),t=Math.max(0,.12-(f.l0-f.l))/.12;g.globalAlpha=Math.min(1,f.l*2.5);g.font=`${f.s2*(1+t*.6)}px ${BIG}`;g.textAlign='center';g.textBaseline='middle';g.lineWidth=8;g.lineJoin='round';g.strokeStyle='#fff';const w=g.measureText(f.s).width/2+8,x=Math.max(w,Math.min(VW-w,a)),y=Math.max(pa?205:160,b-(f.l0-f.l)*40);g.strokeText(f.s,x,y);g.fillStyle=f.c;g.fillText(f.s,x,y);g.globalAlpha=1}
 }
 /* ---------- 店内放送 ---------- */
 function announce(id,s){if(said[id]||mode!=='play')return;said[id]=1;pa={s,l:2.6};[659,523,587,392].forEach((f,i)=>tone(f,f,.3,.1,'sine',i*.13));
@@ -335,29 +369,37 @@ function on(e){
   if(e.e==='drop'){const b=e.i.broken,o=objs.get(e.i.src);if(o){objs.delete(e.i.src);objs.set(e.i,o);floorG.add(o)}tone(700,160,.45,.2);setTimeout(()=>{noise(.18,.8,b?1400:400);shake=Math.max(shake,b?11:6);say(b?'ベチャッ':'ゴトッ',e.i.x,20,e.i.y,b?34:25,b?'#e2382b':INK);if(b)burst(e.i.x,4,e.i.y,splat[e.i.k]||'#fff',16);buzz(b?60:25)},480)}
   if(e.e==='yen'){kick=1;tone(1900,2500,.05,.05,'square')}
   if(e.e==='crash'){crash(e);noise(.45,1,700);noise(.25,.9,2600);tone(180,50,.35,.5,'sawtooth');shake=18;say('ドンガラガッシャーン',G.x,ty+10,G.y,34,'#e2382b',1.2);buzz([60,30,60]);announce('crash','お客様、棚に突っ込まないでください')}
+  if(e.e==='slip'){tone(1100,250,.35,.2);say('ツルッ',G.x,ty,G.y,34,'#1d6fd0',.8);buzz(30)}
+  if(e.e==='aunt'){noise(.2,.9,500);tone(260,520,.16,.25,'sawtooth');shake=12;say(['ちょっと!','あらやだ!','どきな!','特売よ!'][Math.random()*4|0],e.o.x,70,e.o.y,32,'#8b2fd0',1.1);if(e.v>150)burst(e.o.x,26,e.o.y,'#79c143',12);buzz(50);announce('aunt','おばちゃんには、逆らわないでください')}
   if(e.e==='crush')announce('crush',GOODS[e.b][0]+'の上に'+GOODS[e.a][0]+'を載せないでください');
   if(e.e==='drop')announce('drop','商品を投げないでください');
-  if(G.dmg>=4000)announce('d1','店長が泣いています');
+  if(G.debt+G.dmg>=BAN*.8)announce('d3','警備員、準備してください');if(G.dmg>=4000)announce('d1','店長が泣いています');
   if(G.dmg>=9000)announce('d2','誰か、あのカートを止めてください');
   if(e.e==='bump'){noise(.12,Math.min(.9,e.v/170),350);shake=Math.max(shake,e.v/20);if(e.v>120)say('ガシャン',G.x,ty,G.y,26,INK,.6)}
   if(e.e==='sec'){if(e.n===15){closing();shout('まもなく閉店です',32,'#123a8c',1.6)}if(e.n<=5&&e.n>0){tone(1000,1000,.08,.2,'square');shout(e.n,100,'#e2382b',.8)}}
   if(e.e==='end')finish();
 }
 function finish(){
-  mode='end';endT=0;joy=null;hush();pa=null;try{speechSynthesis.cancel()}catch{}const paid=G.over==='paid',me=G;
-  if(paid){[0,.1,.2].forEach(t=>tone(1500,1500,.06,.2,'square',t));if(safeOf(G)===N)[523,659,784,1047].forEach((f,i)=>tone(f,f,.3,.18,'triangle',.4+i*.12))}else{noise(.5,1,160);tone(200,50,.7,.5);shake=18;shout('ガラガラ…ピシャッ',34,INK,1.4)}
-  setTimeout(()=>{if(mode!=='end'||G!==me)return;$('hl').textContent=headline(G).replace(/[がを、。]/g,'$&\u200b');$('sum').textContent=paid?`無事 ${safeOf(G)}/${N}品　残り${G.t.toFixed(1)}秒`:`カートに${G.stack.length}品のまま閉店`;$('res').hidden=false;receipt(me)},paid?700:1300);
+  mode='end';endT=0;joy=null;hush();pa=null;try{speechSynthesis.cancel()}catch{}const paid=G.over==='paid',me=G,ban=G.over==='banned';const inv=invoice(G),out=ban||inv.debt>=BAN;bestDay=Math.max(bestDay,day);next=out?null:{day:day+1,debt:inv.debt};
+  if(paid){[0,.1,.2].forEach(t=>tone(1500,1500,.06,.2,'square',t));if(safeOf(G)===N)[523,659,784,1047].forEach((f,i)=>tone(f,f,.3,.18,'triangle',.4+i*.12))}else{noise(.5,1,160);tone(200,50,.7,.5);shake=18;shout(ban?'つまみ出された!':'ガラガラ…ピシャッ',ban?44:34,ban?'#e2382b':INK,1.4)}
+  setTimeout(()=>{if(mode!=='end'||G!==me)return;$('hl').textContent=headline(G).replace(/[がを、。]/g,'$&\u200b');$('sum').textContent=paid?`無事 ${safeOf(G)}/${N}品　残り${G.t.toFixed(1)}秒`:ban?'警備員に両脇を抱えられて退店':`カートに${G.stack.length}品のまま閉店`;$('again').textContent=out?'もう一回':'翌日も行く';$('other').hidden=out;$('res').hidden=false;receipt(me)},paid?700:1300);
 }
 // レシートを1行ずつ打ち、合計を数え上げて、判子を押す
 async function receipt(me){
-  const{L,sum}=invoice(me),ul=$('rl'),ok=()=>mode==='end'&&G===me,wait=t=>still?0:new Promise(r=>setTimeout(r,t));
-  ul.textContent='';$('yen').textContent='¥0';$('st').hidden=true;$('st').className='';
-  const li=L.length?L.map(o=>{const e=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.textContent=o.n+(o.c>1?' ×'+o.c:'');b.textContent=yen(o.yen);if(o.silly)e.className='silly';e.append(a,b);e.style.visibility='hidden';ul.append(e);return e}):[Object.assign(document.createElement('li'),{textContent:'被害なし。店員さんが感動しています'})];
+  const{L,sum,debt:total}=invoice(me),out=me.over==='banned'||total>=BAN,ul=$('rl'),ok=()=>mode==='end'&&G===me,wait=t=>still?0:new Promise(r=>setTimeout(r,t));
+  ul.textContent='';$('yen').textContent='¥0';$('st').hidden=true;$('st').className='';const cum=v=>{$('ct').textContent=`累計 ${yen(v)} / 出禁 ${yen(BAN)}`;$('cb').style.width=Math.min(100,v/BAN*100)+'%'};cum(me.debt);$('rumor').hidden=false;$('rumor').textContent=out?(day>=bestDay?`自己ベスト ${day}日`:`自己ベストは ${bestDay}日`):'うわさ: '+rumorOf(day+1);$('rumor').style.visibility='hidden';
+  const li=L.length?L.map(o=>{const e=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.textContent=o.n+(o.c>1?' ×'+o.c:'');b.textContent=yen(o.yen);if(o.silly)e.className='silly';if(o.good)e.className='good';e.append(a,b);e.style.visibility='hidden';ul.append(e);return e}):[Object.assign(document.createElement('li'),{textContent:'被害なし。店員さんが感動しています'})];
   if(!L.length)ul.append(li[0]);cardH=$('res').offsetHeight;
-  let n=0;for(let i=0;i<L.length;i++){await wait(L[i].silly?420:170);if(!ok())return;li[i].style.visibility='';n+=L[i].yen;$('yen').textContent=yen(n);tone(L[i].silly?700:1500,L[i].silly?500:1500,.07,.14,'square')}
-  await wait(450);if(!ok())return;$('yen').textContent=yen(sum);$('st').textContent=stampOf(sum);$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
-function start(s){wake();hush();seed=s;G=newGame(s);reset();fl=[];bits=[];shake=0;joy=null;shown=0;kick=0;pa=null;said={};mode='play';$('title').hidden=$('res').hidden=true;shout('急げ!',60,'#e2382b',.9);tone(880,880,.2,.2,'square')}
-$('go').onclick=$('again').onclick=()=>start(seed);$('other').onclick=()=>start(Math.random()*2**31|0);
+  let n=0;for(let i=0;i<L.length;i++){await wait(L[i].silly?420:170);if(!ok())return;li[i].style.visibility='';if(L[i].good){tone(660,990,.2,.15,'triangle');continue}n+=L[i].yen;$('yen').textContent=yen(n);tone(L[i].silly?700:1500,L[i].silly?500:1500,.07,.14,'square')}
+  await wait(450);if(!ok())return;$('yen').textContent=yen(sum);cum(total);$('rumor').style.visibility='';$('st').textContent=out?day+'日目で出禁':stampOf(sum);$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
+const NOTICE=[,,'本日、床がたいへん滑りやすくなっております','本日は特売日です。おばちゃんにご注意ください','本日より、閉店時間を早めます','お客様は、当店の要注意リストに載っています'];
+const RUMOR=[,,'明日は、床がびしょびしょらしい','明日は特売日。おばちゃんが来るらしい','店長が、閉店を早めると言い出したらしい'];
+const rumorOf=d=>RUMOR[d]??['おばちゃんが、仲間を呼んだらしい','床が、前よりすべるらしい','店長が、あなたの写真をレジに貼ったらしい'][d%3];
+function start(s){wake();hush();seed=s;G=newGame(s,day,debt);reset();fl=[];bits=[];shake=0;joy=null;const me=G;shown=debt;kick=0;pa=null;said={};mode='play';$('title').hidden=$('res').hidden=true;shout(day+'日目',64,'#e2382b',1.1);const nt=NOTICE[Math.min(day,5)];if(nt)setTimeout(()=>{if(G===me)announce('day',nt)},700);tone(880,880,.2,.2,'square')}
+const fresh=()=>{day=1;debt=0;start(Math.random()*2**31|0)};
+// 翌日へ、出禁のあとは1日目から
+const go=()=>{if(next){day=next.day;debt=next.debt;next=null;start(Math.random()*2**31|0)}else fresh()};
+$('go').onclick=$('other').onclick=()=>{next=null;fresh()};$('again').onclick=go;
 $('snd').onclick=()=>{mute=!mute;if(mute){hush();try{speechSynthesis.cancel()}catch{}}$('snd').textContent=mute?'音OFF':'音ON'};
 const STICK=30;   // 指を何px動かすと全力になるか。小さいほど敏感
 // 指: 触った所を中心にしたスティック。引いた向きへ進む
@@ -369,7 +411,7 @@ for(const v of['pointerup','pointercancel'])addEventListener(v,e=>{if(joy?.id===
 // キーは位置(e.code)で見る。日本語入力がオンでも動く
 const MAP={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ShiftLeft:'slow',ShiftRight:'slow'};
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const m=MAP[e.code];if(m){keys[m]=1;e.preventDefault()}
-  if((e.code==='Space'||e.code==='Enter')&&!e.repeat&&!e.target.closest?.('#snd,#other')){e.preventDefault();if(mode==='title'&&!$('go').disabled)start(seed);else if(mode==='end'&&!$('res').hidden)start(seed)}});
+  if((e.code==='Space'||e.code==='Enter')&&!e.repeat&&!e.target.closest?.('#snd,#other')){e.preventDefault();if(mode==='title'&&!$('go').disabled)fresh();else if(mode==='end'&&!$('res').hidden)go()}});
 addEventListener('keyup',e=>{const m=MAP[e.code];if(m)keys[m]=0});addEventListener('blur',()=>keys={});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 function fit(){VW=innerWidth;VH=innerHeight;const d=Math.min(2,devicePixelRatio||1);ren.setPixelRatio(d);ren.setSize(VW,VH,false);hv.width=VW*d;hv.height=VH*d;cam.aspect=VW/VH;cam.fov=Math.max(50,Math.min(80,2*Math.atan(Math.tan(.41)/cam.aspect)*180/Math.PI));cam.updateProjectionMatrix()}
