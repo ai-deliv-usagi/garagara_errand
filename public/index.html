@@ -38,13 +38,16 @@ button{font:800 17px/1.1 inherit;font-family:inherit;min-height:52px;border:0;bo
 @media(max-height:660px){#rl{font-size:12.5px;line-height:1.45}#hl{font-size:20px!important}#tot b{font-size:26px}}
 .row{display:flex;gap:8px}.row button{flex:1;width:auto}
 .line{background:transparent;box-shadow:inset 0 0 0 2px var(--ink)}
+#toss{position:fixed;right:14px;bottom:max(70px,calc(env(safe-area-inset-bottom) + 60px));min-width:88px;min-height:72px;border-radius:20px;background:var(--sun);font-size:19px;box-shadow:0 5px 0 #b98a00;touch-action:none}
+#toss:active{transform:translateY(4px);box-shadow:0 1px 0 #b98a00}#toss.off{opacity:.45}
 #snd{position:fixed;right:10px;bottom:max(10px,env(safe-area-inset-bottom));min-height:44px;font-size:13px;padding:0 10px;background:#0b2358b0;color:#fff}
 </style></head><body>
 <canvas id="c" aria-label="3Dのスーパー。指でなぞってカートを動かす"></canvas><canvas id="hud" aria-hidden="true"></canvas>
+<button id="toss" hidden>投げる</button>
 <button id="snd">音ON</button>
 <div id="title"><div class="card">
-<h1>出禁まで、何日通える?</h1>
-<ul><li id="how">画面をなぞってカートを動かす</li><li>商品にぶつかると<b>上に積まれる</b></li><li>壊すと被害額がたまる。<b>合計5万円で出禁</b></li><li>閉店前にレジへ。無事な品で<b>少し許される</b></li></ul>
+<h1>出禁にならず、10日通え!</h1>
+<ul><li id="how">画面をなぞってカートを動かす</li><li>10品をぶつかって積み、閉店前にレジへ</li><li>壊すと被害額がたまる。<b>合計3万円で出禁</b></li><li id="how2"><b>荷物を投げて</b>、おばちゃんを釣る</li></ul>
 <button class="go" id="go" disabled>準備中…</button></div></div>
 <div id="res" hidden><div class="card"><div id="st" hidden></div><h2 id="hl"></h2><p id="sum"></p><ul id="rl"></ul><div id="tot"><span>今日の被害</span><b id="yen">¥0</b></div><div id="cum"><span id="ct"></span><div><i id="cb"></i></div></div><p id="rumor" hidden></p>
 <div class="row"><button class="go" id="again">もう一回</button><button class="line" id="other">最初から</button></div></div></div>
@@ -69,14 +72,23 @@ function makeStore(seed){
     const kinds=shuf([...shuf(HEAVY,r).slice(0,3),...shuf(FRAG,r).slice(0,4),...shuf(SOLID,r).slice(0,3)],r);
     const flip=r()<.5;return{seed,items:s.map((p,i)=>({...p,k:kinds[i]})),S:flip?363:37,E:flip?37:363}}
 }
+// 一番上の荷物を前へ投げる。見えている所にいるおばちゃんは飛びつく
+const LANE=17,clear=(x,y,a,b)=>{const n=Math.ceil(Math.hypot(a-x,b-y)/12);for(let i=0;i<=n;i++){const u=x+(a-x)*i/n,v=y+(b-y)*i/n,[p,q]=free(u,v,9);if(Math.hypot(p-u,q-v)>1)return false}return true};
+function toss(G){
+  const ev=[];if(G.over||!G.stack.length)return ev;
+  const ht=high(G),i=G.stack.pop();let x=G.x,y=G.y;for(let d=20;d<=110;d+=10){const u=G.x+G.fx*d,v=G.y+G.fy*d;if(!clear(G.x,G.y,u,v))break;x=u;y=v}
+  const f={...i,src:i,x,y,fx:G.x,fy:G.y,fh:ht,age:0,broken:GOODS[i.k][3]||i.bad?1:0,bait:1};G.floor.push(f);G.lost.push(i.k);G.log.push({e:'toss',b:i.k});
+  if(!i.bad)hurt(G,GOODS[i.k][0]+'(おとり)',Math.round(YEN[i.k]/2),ev);ev.push({e:'toss',i:f});
+  for(const o of G.aunts)if(o.busy<=0&&!o.bait&&Math.hypot(o.x-x,o.y-y)<230&&clear(o.x,o.y,x,y))o.bait=f;
+  return ev}
 // ---- 日ごとの店。2日目から濡れた床、3日目からおばちゃん、4日目から閉店が早まる
-const BAN=50000,PARDON=400,AX=[37,200,363],AY=[TOP+78,TOP+304,TOP+531];   // BAN: 累計この額で出禁 PARDON: 無事1品で店長が許す額
+const GOAL=10,FORGOT=700,BAN=30000,PARDON=300,AX=[37,200,363],AY=[TOP+78,TOP+304,TOP+531];   // BAN: 累計この額で出禁 PARDON: 無事1品で店長が許す額 GOAL: 通い切る日数 FORGOT: 買い忘れ1品の額
 const limitOf=d=>Math.max(20,LIMIT-Math.max(0,d-3)*1.5),wetOf=d=>d<2?0:Math.min(7,d+1),auntOf=d=>d<3?0:Math.min(5,d-2);
 function hazards(seed,d,S){
   const r=rng(seed^0x5bd1e995),spots=shuf(AX.flatMap(x=>[...AY.map(y=>[x,y]),[x,TOP+190],[x,TOP+418]]).concat(AY.map(y=>[118,y]),AY.map(y=>[282,y])),r).filter(([x,y])=>Math.hypot(x-S,y-TOP-596)>110);
-  const aunts=[];for(let i=0;i<auntOf(d);i++){const a=i%3,b=i%2;aunts.push({x:AX[a],y:AY[b],tx:AX[a],ty:AY[b],i:a,j:b,vx:0,vy:0,cd:0,id:i})}
+  const aunts=[];for(let i=0;i<auntOf(d);i++){const a=i%3,b=i%2;aunts.push({x:AX[a],y:AY[b],px:AX[a],py:AY[b],tx:AX[a],ty:AY[b],i:a,j:b,busy:0,bait:null,vx:0,vy:0,cd:0,id:i})}
   return{wet:spots.slice(0,wetOf(d)).map(([x,y])=>({x,y,r:33})),aunts}}
-function newGame(seed,day=1,debt=0){const st=makeStore(seed);return{st,day,debt,...hazards(seed,day,st.S),left:st.items.map(i=>({...i})),floor:[],stack:[],x:st.S,y:TOP+596,vx:0,vy:0,sx:0,sz:0,vsx:0,vsz:0,t:limitOf(day),slip:0,cool:0,over:null,log:[],lost:[],bill:[],hit:{},dmg:0}}
+function newGame(seed,day=1,debt=0){const st=makeStore(seed);return{st,day,debt,...hazards(seed,day,st.S),left:st.items.map(i=>({...i})),floor:[],stack:[],x:st.S,y:TOP+596,vx:0,vy:0,sx:0,sz:0,vsx:0,vsz:0,t:limitOf(day),slip:0,fx:0,fy:-1,cool:0,over:null,log:[],lost:[],bill:[],hit:{},dmg:0}}
 const kgOf=G=>G.stack.reduce((a,i)=>a+GOODS[i.k][1],0),hOf=i=>i.bad?6:GOODS[i.k][2];
 const high=G=>G.stack.reduce((a,i)=>a+hOf(i),0);
 function hurt(G,n,yen,ev){G.bill.push({n,yen});G.dmg+=yen;ev.push({e:'yen',yen})}
@@ -116,15 +128,22 @@ function step(G,jx,jy,dt){
   let l=Math.hypot(G.sx,G.sz);G.cool-=dt;if(l>.4&&G.stack.length&&G.cool<=0){drop(G,ev);G.cool=.28;G.sx*=.75;G.sz*=.75;G.vsx*=.4;G.vsz*=.4}
   l=Math.hypot(G.sx,G.sz);if(l>.6){G.sx*=.6/l;G.sz*=.6/l}
   for(let n=G.left.length;n--;){const i=G.left[n];if(Math.hypot(i.x-G.x,i.y-G.y)<PICK){G.left.splice(n,1);push(G,{k:i.k},ev)}}
-  for(let n=G.floor.length;n--;){const i=G.floor[n];i.age+=dt;if(!i.broken&&i.age>.9&&Math.hypot(i.x-G.x,i.y-G.y)<28){G.floor.splice(n,1);push(G,{k:i.k},ev)}}
-  // おばちゃん: 通路の交差点から交差点へ歩き続ける。ぶつかると、こっちだけが飛ばされる
+  for(let n=G.floor.length;n--;){const i=G.floor[n];i.age+=dt;if(!i.broken&&!i.bait&&i.age>.9&&Math.hypot(i.x-G.x,i.y-G.y)<28){G.floor.splice(n,1);push(G,{k:i.k},ev)}}
+  // おばちゃん: 通路の片側を歩く。反対側を通ればすれ違える。ぶつかった直後と、おとりに夢中の間は無害
+  if(jx||jy){const l=Math.hypot(jx,jy);G.fx=jx/l;G.fy=jy/l}
   for(const o of G.aunts){
-    const dx=o.tx-o.x,dy=o.ty-o.y,l=Math.hypot(dx,dy),sp=62+G.day*6;o.cd-=dt;
+    o.cd-=dt;
+    if(o.busy>0){o.busy-=dt;o.vx=o.vy=0;if(o.busy<=0){const n=AX.flatMap((x,i)=>AY.map((y,j)=>({x,y,i,j,d:Math.hypot(x-o.x,y-o.y)}))).filter(n=>clear(o.x,o.y,n.x,n.y)).sort((p,q)=>p.d-q.d)[0];o.px=o.x;o.py=o.y;if(n){o.i=n.i;o.j=n.j;o.tx=n.x;o.ty=n.y}o.pi=-1}continue}
+    if(o.bait){const dx=o.bait.x-o.x,dy=o.bait.y-o.y,l=Math.hypot(dx,dy);
+      if(l<9){o.busy=3.2;const n=G.floor.indexOf(o.bait);if(n>=0)G.floor.splice(n,1);ev.push({e:'grab',o,i:o.bait});for(const q of G.aunts)if(q!==o&&q.bait===o.bait){q.bait=null;q.busy=.01}o.bait=null}
+      else{o.vx=dx/l*170;o.vy=dy/l*170;o.x+=o.vx*dt;o.y+=o.vy*dt}continue}
+    const dx=o.tx-o.px,dy=o.ty-o.py,l=Math.hypot(dx,dy),sp=58+G.day*4;
     if(l<3){const n=[[1,0],[-1,0],[0,1],[0,-1]].map(([p,q])=>[o.i+p,o.j+q]).filter(([p,q])=>p>=0&&p<3&&q>=0&&q<3&&!(p===o.pi&&q===o.pj)),[p,q]=n[Math.random()*n.length|0];o.pi=o.i;o.pj=o.j;o.i=p;o.j=q;o.tx=AX[p];o.ty=AY[q]}
-    else{o.vx=dx/l*sp;o.vy=dy/l*sp;o.x+=o.vx*dt;o.y+=o.vy*dt}
+    else{o.vx=dx/l*sp;o.vy=dy/l*sp;o.px+=o.vx*dt;o.py+=o.vy*dt;const k=Math.min(1,dt*5);o.x+=(o.px-dy/l*LANE-o.x)*k;o.y+=(o.py+dx/l*LANE-o.y)*k}
+    if(o.cd>0)continue;
     const ex=G.x-o.x,ey=G.y-o.y,e=Math.hypot(ex,ey)||1;
-    if(e<31){[G.x,G.y]=free(o.x+ex/e*31,o.y+ey/e*31,R);const v=Math.max(0,-(G.vx*ex+G.vy*ey)/e)+sp;
-      if(o.cd<=0){o.cd=1.1;G.vx=ex/e*190;G.vy=ey/e*190;ev.push({e:'aunt',o,v});if(v>150)hurt(G,'おばちゃんの荷物',680,ev)}}
+    if(e<28){[G.x,G.y]=free(o.x+ex/e*28,o.y+ey/e*28,R);const v=Math.max(0,-(G.vx*ex+G.vy*ey)/e)+sp;
+      o.cd=1.6;G.vx=ex/e*170;G.vy=ey/e*170;ev.push({e:'aunt',o,v});if(v>150)hurt(G,'おばちゃんの荷物',680,ev)}
   }
   if(G.debt+G.dmg>=BAN){G.over='banned';ev.push({e:'end'});return ev}
   const b=Math.ceil(G.t);G.t-=dt;if(Math.ceil(G.t)<b)ev.push({e:'sec',n:b-1});
@@ -137,6 +156,7 @@ function invoice(G){
   const m=new Map();for(const{n,yen}of G.bill){const o=m.get(n)||{n,c:0,yen:0};o.c++;o.yen+=yen;m.set(n,o)}
   const a=[...m.values()].sort((p,q)=>q.yen-p.yen),x=[];
   if(G.over==='closed')x.push([G.day>1?`残業代(${G.day}日連続)`:'店員さんの残業代',2400+(G.day-1)*1200]);
+  const miss=G.over==='paid'?G.left.length+G.floor.filter(i=>!i.broken&&!i.bait).length:0;if(miss)x.push([`買い忘れ${miss}品、家族の小言`,miss*FORGOT]);
   if(G.log.some(e=>e.b==='egg'))x.push(['卵を産んだ鶏への謝罪',1000]);
   if(Object.keys(G.hit).length>=3)x.push(['並べ直した人の腰痛',3800]);
   if(G.dmg>=4000)x.push(['店長の胃薬',1280]);
@@ -150,6 +170,7 @@ const STAMP=[[18000,'店長、放心'],[9000,'店長、激怒'],[5000,'店長が
 const stampOf=y=>STAMP.find(o=>y>=o[0])[1],yen=n=>(n<0?'−':'')+'¥'+Math.abs(Math.round(n)).toLocaleString('ja-JP');
 const safeOf=G=>G.stack.filter(i=>!i.bad).length;
 function headline(G){
+  if(G.day>=GOAL&&G.over!=='banned'&&invoice(G).debt<BAN)return`${GOAL}日間、通い切った!`;
   const n=k=>GOODS[k][0],c=G.log.filter(e=>e.e==='crush'),s=G.log.filter(e=>e.e==='splat'),ok=safeOf(G);
   if(G.over==='banned')return`${G.day}日目、つまみ出された`;
   if(G.over==='closed'){const d=Math.max(1,Math.round(Math.hypot(G.x-G.st.E,G.y-TOP-596)/40));return d<=4?`閉店!レジまであと${d}歩…`:'閉店。何も買えなかった'}
@@ -311,6 +332,7 @@ const ht=()=>high(G),v3=new T.Vector3(),look=new T.Vector3(),want=new T.Vector3(
 let camReady=false;
 function sync(dt){
   const v=Math.hypot(G.vx,G.vy);
+  $('toss').hidden=mode!=='play';$('toss').classList.toggle('off',!G.stack.length);
   if(v>12){let d=Math.atan2(-G.vx,-G.vy)-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*9)}
   const run=mode==='play'?Math.min(1,v/90):0,ph=clock*17;cart.position.set(G.x,run&&!still?Math.abs(Math.sin(ph*2))*.7*run:0,G.y);cart.rotation.y=yaw;
   legs.forEach((l,i)=>l.rotation.x=Math.sin(ph+i*Math.PI)*.9*run);man.position.y=Math.abs(Math.sin(ph))*2.5*run;man.rotation.x=-.18*run;wheels.forEach(w=>w.rotation.x-=v*dt/4);
@@ -324,7 +346,7 @@ function sync(dt){
   bits.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vy-=420*dt;if(b.y<1.5){b.y=1.5;b.vx*=.8;b.vz*=.8;b.vy=0}b.l-=dt});bits=bits.filter(b=>b.l>0);
   for(let i=0;i<BN;i++){const b=bits[i];if(b){_m.makeScale(b.r,b.r,b.r).setPosition(b.x,b.y,b.z);bi.setColorAt(i,_c.set(b.c))}else _m.makeScale(0,0,0);bi.setMatrixAt(i,_m)}bi.instanceMatrix.needsUpdate=true;bi.instanceColor.needsUpdate=true;
   const pw=mode==='play'?Math.hypot(...inp):0;arrow.visible=pw>.05;if(arrow.visible){arrow.position.set(G.x,2,G.y);arrow.rotation.z=Math.atan2(-inp[0],-inp[1]);const q=.7+.45*pw;arrow.scale.set(q,q,1)}
-  for(const o of auntG.children){const a=o.userData.a,w=Math.atan2(-a.vx,-a.vy);let d=w-o.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.rotation.y+=d*Math.min(1,dt*7);const hop=mode==='play'&&!still?Math.abs(Math.sin(clock*11+a.id)):0;o.position.set(a.x,hop*3,a.y);o.rotation.z=still?0:Math.sin(clock*11+a.id)*.07}
+  for(const o of auntG.children){const a=o.userData.a,w=Math.atan2(-a.vx,-a.vy);let d=w-o.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.rotation.y+=d*Math.min(1,dt*7);const mad=a.bait?1:0,hop=mode==='play'&&!still?Math.abs(Math.sin(clock*(mad?22:11)+a.id))*(mad?2.2:a.busy>0?1.6:1):0;o.position.set(a.x,hop*3,a.y);o.rotation.z=still?0:Math.sin(clock*11+a.id)*.07;if(a.busy>0)o.rotation.y+=dt*4}
   fly(dt);
   // 明るさ: 閉店が近いと暗くなる
   const dark=mode==='end'&&G.over==='closed'?.62:mode==='play'&&G.t<10?.38*(1-G.t/10):0;hemi.intensity+=(1.75*(1-dark)-hemi.intensity)*Math.min(1,dt*4);sun.intensity+=(1.7*(1-dark)-sun.intensity)*Math.min(1,dt*4);
@@ -342,7 +364,7 @@ function hudDraw(){
   const d=hv.width/VW;g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,VW,VH);
   if(mode==='play'){
     const lo=G.t<=10,w=Math.min(VW-16,460),x0=(VW-w)/2;rr(g,x0,8,w,84,16,'#0b2358c0');
-    tx(g,G.day+'日目 閉店',x0+12,22,13,'#fff','left');g.font=`${lo?46:40}px ${BIG}`;g.textAlign='left';g.fillStyle=lo?'#ffd02e':'#fff';g.fillText(Math.ceil(G.t),x0+12,58);
+    tx(g,G.day+'/'+GOAL+'日目 閉店',x0+12,22,13,'#fff','left');g.font=`${lo?46:40}px ${BIG}`;g.textAlign='left';g.fillStyle=lo?'#ffd02e':'#fff';g.fillText(Math.ceil(G.t),x0+12,58);
     const cw=(w-104)/5;G.st.items.forEach((i,n)=>{const x=x0+98+cw*(n%5+.35),y=30+(n/5|0)*38,s=G.stack.find(o=>o.k===i.k),l=G.lost.includes(i.k);g.globalAlpha=s||l?1:.45;g.save();g.translate(x,y);if(s?.bad){g.scale(1.1,.3);el(g,0,12,19,16,splat[i.k])}else g.scale(.85,.85);art[i.k](g);g.restore();g.globalAlpha=1;if(s&&!s.bad)ln(g,[[x+6,y+5],[x+11,y+11],[x+20,y-3]],'#ffd02e',4);else if(s||l){ln(g,[[x-12,y-12],[x+12,y+12]],'#ff6b5e',4);ln(g,[[x+12,y-12],[x-12,y+12]],'#ff6b5e',4)}});
     // 被害総額
     {const all=G.debt+G.dmg,gw=w-24,q=Math.min(1,shown/BAN),z=22*(1+kick*.45);shown+=(all-shown)*.2;if(Math.abs(all-shown)<1)shown=all;
@@ -369,6 +391,8 @@ function on(e){
   if(e.e==='drop'){const b=e.i.broken,o=objs.get(e.i.src);if(o){objs.delete(e.i.src);objs.set(e.i,o);floorG.add(o)}tone(700,160,.45,.2);setTimeout(()=>{noise(.18,.8,b?1400:400);shake=Math.max(shake,b?11:6);say(b?'ベチャッ':'ゴトッ',e.i.x,20,e.i.y,b?34:25,b?'#e2382b':INK);if(b)burst(e.i.x,4,e.i.y,splat[e.i.k]||'#fff',16);buzz(b?60:25)},480)}
   if(e.e==='yen'){kick=1;tone(1900,2500,.05,.05,'square')}
   if(e.e==='crash'){crash(e);noise(.45,1,700);noise(.25,.9,2600);tone(180,50,.35,.5,'sawtooth');shake=18;say('ドンガラガッシャーン',G.x,ty+10,G.y,34,'#e2382b',1.2);buzz([60,30,60]);announce('crash','お客様、棚に突っ込まないでください')}
+  if(e.e==='toss'){const o=objs.get(e.i.src);if(o){objs.delete(e.i.src);objs.set(e.i,o);floorG.add(o)}tone(500,1300,.22,.2);say('ポーイ',G.x,ty,G.y,26,INK,.6);buzz(15);const me=G,hit=G.aunts.filter(a=>a.bait===e.i);if(hit.length){say('特売っ!?',hit[0].x,72,hit[0].y,34,'#8b2fd0',1);tone(900,1500,.12,.2,'square',.1)}if(e.i.broken)setTimeout(()=>{if(G===me)burst(e.i.x,4,e.i.y,splat[e.i.k]||'#fff',14)},450)}
+  if(e.e==='grab'){gone(e.i);tone(700,1100,.2,.2,'triangle');say('いただき!',e.o.x,72,e.o.y,30,'#8b2fd0',1.2);burst(e.o.x,40,e.o.y,'#ffd02e',10)}
   if(e.e==='slip'){tone(1100,250,.35,.2);say('ツルッ',G.x,ty,G.y,34,'#1d6fd0',.8);buzz(30)}
   if(e.e==='aunt'){noise(.2,.9,500);tone(260,520,.16,.25,'sawtooth');shake=12;say(['ちょっと!','あらやだ!','どきな!','特売よ!'][Math.random()*4|0],e.o.x,70,e.o.y,32,'#8b2fd0',1.1);if(e.v>150)burst(e.o.x,26,e.o.y,'#79c143',12);buzz(50);announce('aunt','おばちゃんには、逆らわないでください')}
   if(e.e==='crush')announce('crush',GOODS[e.b][0]+'の上に'+GOODS[e.a][0]+'を載せないでください');
@@ -380,26 +404,28 @@ function on(e){
   if(e.e==='end')finish();
 }
 function finish(){
-  mode='end';endT=0;joy=null;hush();pa=null;try{speechSynthesis.cancel()}catch{}const paid=G.over==='paid',me=G,ban=G.over==='banned';const inv=invoice(G),out=ban||inv.debt>=BAN;bestDay=Math.max(bestDay,day);next=out?null:{day:day+1,debt:inv.debt};
+  mode='end';endT=0;joy=null;hush();pa=null;try{speechSynthesis.cancel()}catch{}const paid=G.over==='paid',me=G,ban=G.over==='banned';const inv=invoice(G),out=ban||inv.debt>=BAN;bestDay=Math.max(bestDay,day);next=out||day>=GOAL?null:{day:day+1,debt:inv.debt};
   if(paid){[0,.1,.2].forEach(t=>tone(1500,1500,.06,.2,'square',t));if(safeOf(G)===N)[523,659,784,1047].forEach((f,i)=>tone(f,f,.3,.18,'triangle',.4+i*.12))}else{noise(.5,1,160);tone(200,50,.7,.5);shake=18;shout(ban?'つまみ出された!':'ガラガラ…ピシャッ',ban?44:34,ban?'#e2382b':INK,1.4)}
-  setTimeout(()=>{if(mode!=='end'||G!==me)return;$('hl').textContent=headline(G).replace(/[がを、。]/g,'$&\u200b');$('sum').textContent=paid?`無事 ${safeOf(G)}/${N}品　残り${G.t.toFixed(1)}秒`:ban?'警備員に両脇を抱えられて退店':`カートに${G.stack.length}品のまま閉店`;$('again').textContent=out?'もう一回':'翌日も行く';$('other').hidden=out;$('res').hidden=false;receipt(me)},paid?700:1300);
+  setTimeout(()=>{if(mode!=='end'||G!==me)return;$('hl').textContent=headline(G).replace(/[がを、。]/g,'$&\u200b');$('sum').textContent=paid?`無事 ${safeOf(G)}/${N}品　残り${G.t.toFixed(1)}秒`:ban?'警備員に両脇を抱えられて退店':`カートに${G.stack.length}品のまま閉店`;$('again').textContent=next?'翌日も行く':'もう一回';$('other').hidden=!next;$('res').hidden=false;receipt(me)},paid?700:1300);
 }
 // レシートを1行ずつ打ち、合計を数え上げて、判子を押す
 async function receipt(me){
   const{L,sum,debt:total}=invoice(me),out=me.over==='banned'||total>=BAN,ul=$('rl'),ok=()=>mode==='end'&&G===me,wait=t=>still?0:new Promise(r=>setTimeout(r,t));
-  ul.textContent='';$('yen').textContent='¥0';$('st').hidden=true;$('st').className='';const cum=v=>{$('ct').textContent=`累計 ${yen(v)} / 出禁 ${yen(BAN)}`;$('cb').style.width=Math.min(100,v/BAN*100)+'%'};cum(me.debt);$('rumor').hidden=false;$('rumor').textContent=out?(day>=bestDay?`自己ベスト ${day}日`:`自己ベストは ${bestDay}日`):'うわさ: '+rumorOf(day+1);$('rumor').style.visibility='hidden';
+  ul.textContent='';$('yen').textContent='¥0';$('st').hidden=true;$('st').className='';const cum=v=>{$('ct').textContent=`累計 ${yen(v)} / 出禁 ${yen(BAN)}`;$('cb').style.width=Math.min(100,v/BAN*100)+'%'};cum(me.debt);$('rumor').hidden=false;$('rumor').textContent=!out&&day>=GOAL?`店長が根負けした。残った被害は${yen(total)}`:out?(day>=bestDay?`自己ベスト ${day}日`:`自己ベストは ${bestDay}日`):'うわさ: '+rumorOf(day+1);$('rumor').style.visibility='hidden';
   const li=L.length?L.map(o=>{const e=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.textContent=o.n+(o.c>1?' ×'+o.c:'');b.textContent=yen(o.yen);if(o.silly)e.className='silly';if(o.good)e.className='good';e.append(a,b);e.style.visibility='hidden';ul.append(e);return e}):[Object.assign(document.createElement('li'),{textContent:'被害なし。店員さんが感動しています'})];
   if(!L.length)ul.append(li[0]);cardH=$('res').offsetHeight;
   let n=0;for(let i=0;i<L.length;i++){await wait(L[i].silly?420:170);if(!ok())return;li[i].style.visibility='';if(L[i].good){tone(660,990,.2,.15,'triangle');continue}n+=L[i].yen;$('yen').textContent=yen(n);tone(L[i].silly?700:1500,L[i].silly?500:1500,.07,.14,'square')}
-  await wait(450);if(!ok())return;$('yen').textContent=yen(sum);cum(total);$('rumor').style.visibility='';$('st').textContent=out?day+'日目で出禁':stampOf(sum);$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
-const NOTICE=[,,'本日、床がたいへん滑りやすくなっております','本日は特売日です。おばちゃんにご注意ください','本日より、閉店時間を早めます','お客様は、当店の要注意リストに載っています'];
+  await wait(450);if(!ok())return;$('yen').textContent=yen(sum);cum(total);$('rumor').style.visibility='';const win=!out&&day>=GOAL;$('st').textContent=win?'名誉店長':out?day+'日目で出禁':stampOf(sum);if(win){[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.35,.16,'triangle',i*.11));for(let i=0;i<6;i++)setTimeout(()=>{if(ok())burst(G.x+(Math.random()-.5)*60,ht()+20,G.y+(Math.random()-.5)*60,['#ffd02e','#ff8d7d','#7cc0ff','#8fd183'][i%4],15)},i*260)};$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
+const NOTICE=[,,'本日、床がたいへん滑りやすくなっております','本日は特売日です。おばちゃんにご注意ください','本日より、閉店時間を早めます','お客様は、当店の要注意リストに載っています'];const LASTDAY='本日で10日目です。どうか、無事にお帰りください';
 const RUMOR=[,,'明日は、床がびしょびしょらしい','明日は特売日。おばちゃんが来るらしい','店長が、閉店を早めると言い出したらしい'];
-const rumorOf=d=>RUMOR[d]??['おばちゃんが、仲間を呼んだらしい','床が、前よりすべるらしい','店長が、あなたの写真をレジに貼ったらしい'][d%3];
-function start(s){wake();hush();seed=s;G=newGame(s,day,debt);reset();fl=[];bits=[];shake=0;joy=null;const me=G;shown=debt;kick=0;pa=null;said={};mode='play';$('title').hidden=$('res').hidden=true;shout(day+'日目',64,'#e2382b',1.1);const nt=NOTICE[Math.min(day,5)];if(nt)setTimeout(()=>{if(G===me)announce('day',nt)},700);tone(880,880,.2,.2,'square')}
+const rumorOf=d=>d===GOAL?'明日で10日目。店長が、覚悟を決めたらしい':RUMOR[d]??['おばちゃんが、仲間を呼んだらしい','床が、前よりすべるらしい','店長が、あなたの写真をレジに貼ったらしい'][d%3];
+function start(s){wake();hush();seed=s;G=newGame(s,day,debt);reset();fl=[];bits=[];shake=0;joy=null;const me=G;shown=debt;kick=0;pa=null;said={};mode='play';$('title').hidden=$('res').hidden=true;shout(day===GOAL?'最終日':day+'日目',64,'#e2382b',1.1);const nt=day===GOAL?LASTDAY:NOTICE[Math.min(day,5)];if(nt)setTimeout(()=>{if(G===me)announce('day',nt)},700);tone(880,880,.2,.2,'square')}
 const fresh=()=>{day=1;debt=0;start(Math.random()*2**31|0)};
 // 翌日へ、出禁のあとは1日目から
 const go=()=>{if(next){day=next.day;debt=next.debt;next=null;start(Math.random()*2**31|0)}else fresh()};
 $('go').onclick=$('other').onclick=()=>{next=null;fresh()};$('again').onclick=go;
+const throwIt=()=>{if(mode==='play')for(const e of toss(G))on(e)};
+$('toss').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();throwIt()});
 $('snd').onclick=()=>{mute=!mute;if(mute){hush();try{speechSynthesis.cancel()}catch{}}$('snd').textContent=mute?'音OFF':'音ON'};
 const STICK=30;   // 指を何px動かすと全力になるか。小さいほど敏感
 // 指: 触った所を中心にしたスティック。引いた向きへ進む
@@ -411,7 +437,7 @@ for(const v of['pointerup','pointercancel'])addEventListener(v,e=>{if(joy?.id===
 // キーは位置(e.code)で見る。日本語入力がオンでも動く
 const MAP={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ShiftLeft:'slow',ShiftRight:'slow'};
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const m=MAP[e.code];if(m){keys[m]=1;e.preventDefault()}
-  if((e.code==='Space'||e.code==='Enter')&&!e.repeat&&!e.target.closest?.('#snd,#other')){e.preventDefault();if(mode==='title'&&!$('go').disabled)fresh();else if(mode==='end'&&!$('res').hidden)go()}});
+  if((e.code==='Space'||e.code==='Enter')&&!e.repeat&&!e.target.closest?.('#other')){e.preventDefault();if(mode==='play'){if(e.code==='Space')throwIt()}else if(mode==='title'&&!$('go').disabled)fresh();else if(mode==='end'&&!$('res').hidden)go()}});
 addEventListener('keyup',e=>{const m=MAP[e.code];if(m)keys[m]=0});addEventListener('blur',()=>keys={});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 function fit(){VW=innerWidth;VH=innerHeight;const d=Math.min(2,devicePixelRatio||1);ren.setPixelRatio(d);ren.setSize(VW,VH,false);hv.width=VW*d;hv.height=VH*d;cam.aspect=VW/VH;cam.fov=Math.max(50,Math.min(80,2*Math.atan(Math.tan(.41)/cam.aspect)*180/Math.PI));cam.updateProjectionMatrix()}
@@ -427,7 +453,7 @@ function loop(now){
   shake=Math.max(0,shake-dt*45);kick=Math.max(0,kick-dt*5);if(pa&&(pa.l-=dt)<=0)pa=null;for(const f of fl)f.l-=dt;fl=fl.filter(f=>f.l>0);
   sync(dt);ren.render(sc,cam);hudDraw();requestAnimationFrame(loop);
 }
-const boot=()=>{if(matchMedia('(hover:hover) and (pointer:fine)').matches)$('how').innerHTML='<b>WASD</b>で走る。<b>Shift</b>を押す間はゆっくり';build();buildCart();G=newGame(seed);reset();addEventListener('resize',fit);fit();$('go').disabled=false;$('go').textContent='入店';requestAnimationFrame(loop)};
+const boot=()=>{const pc=matchMedia('(hover:hover) and (pointer:fine)').matches;$('toss').textContent=pc?'投げる Space':'投げる';if(pc)$('how').innerHTML='<b>WASD</b>で走る。<b>Shift</b>を押す間はゆっくり',$('how2').innerHTML='<b>Space</b>で荷物を投げ、おばちゃんを釣る';build();buildCart();G=newGame(seed);reset();addEventListener('resize',fit);fit();$('go').disabled=false;$('go').textContent='入店';requestAnimationFrame(loop)};
 // 看板の文字に使う書体を待つ。来なくても2秒で始める
 Promise.race([Promise.all([document.fonts.load(`40px "Dela Gothic One"`,'スーパーガラガラお米牛乳'),document.fonts.load(`800 40px "M PLUS Rounded 1c"`,'レジ')]).catch(()=>{}),new Promise(r=>setTimeout(r,2000))]).then(boot);
 }
