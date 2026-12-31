@@ -18,25 +18,50 @@
 
 ## 遊ぶ
 
-`public/index.html` をブラウザで開く。ビルドもサーバーも不要。three.js 0.158.0 を jsDelivr から読み込むので、ネット接続がいる。
+```
+npm start
+```
+
+表示されたURL(ふつうは http://localhost:3000 )をブラウザで開く。ビルドは不要で、`public/` をそのまま置けば公開できる。ファイルを分けて読み込むため、`index.html` をダブルクリックで直接開いても動かない。three.js 0.158.0 を jsDelivr から読み込むので、ネット接続がいる。
+
+## ファイルの分け方
+
+```
+public/
+  index.html        画面の部品(タイトル、レシート、結果)
+  css/style.css     見た目
+  js/
+    main.js         起動と毎フレームの処理
+    input.js        指とキーボードの操作
+    state.js        画面側で共有する状態
+    rules/          遊びの計算。画面にも音にも触らない
+    screen/         3D、画面の表示、音
+    flow/           進行: 1日の始まりと終わり、レシート、最後の結果
+scripts/balance.js  自動プレイで難しさを確かめる
+```
+
+守ること:
+
+- `rules/` は `rules/` の中だけを読み込む。画面なしで `scripts/balance.js` から動かすため
+- `rules/step.js` は起きたことを配列で返すだけ。音、文字、揺れは `flow/events.js` でつける
+- `state.js` の値をほかのファイルから書き換えるときは `set.名前(値)` を使う
+- 調整する数字は `rules/config.js` に集める
 
 ## 調整
 
-1つ目の `<script>` が遊びの計算、その後ろが画面と操作。
+| 変えたいもの | 場所 |
+|---|---|
+| 通う日数、出禁の額、ゆるし、早割、棚が崩れる速さ、揺れやすさ、スマホの操作の敏感さ、シェアのURL | `rules/config.js` |
+| 商品の重さ、高さ、値段、定位置 | `rules/goods.js` |
+| 10日の流れ、店内放送、うわさ | `rules/days.js` |
+| レシートの項目、判子、見出し | `rules/invoice.js` |
+| 壊したときなどの店内放送 | `flow/events.js` |
+| 最後の称号、裏称号、シェア文 | `flow/result.js` |
+| 時間、買い物メモ、画面の端の案内 | `screen/hud.js` |
+| 商品の形 / 店の形 / 人の形 | `screen/goods3d.js` / `shop3d.js` / `people3d.js` |
+| 操作説明(PCは `.ctl.pc`、スマホは `.ctl.touch`) | `index.html` |
 
-- 通う日数: `GOAL`。買い忘れ1品の額: `forgotOf`(日ごとに上がる)。出禁の額: `BAN`。店長が許す額: `PARDON`(無事な品数の2乗にかける)
-- 10日の流れ: `DAYS`(買う物の内訳、秒数、水たまり、おばちゃん、段ボール、特売、店長、停電)。品物の定位置: `HOME`。店長の視界: `SEE` と `ARC`、注意料: `SCOLD`
-- 商品の重さと高さ: `GOODS`。値段: `YEN`。レシートの理不尽な項目: `invoice`
-- ゆっくりの速さ: `SLOW`。棚が崩れる境目: `CALM`(取る商品がある棚だけ `SOFT`)
-- 揺れやすさ: `GAIN`。商品を取れる距離: `PICK`。角を自動でよける幅: `ASSIST`。スマホの操作の敏感さ: `STICK`
-- 画面の端の案内(レジと一番近い商品): `guide`
-- うわさ、店内放送、判子: `RUMOR`、`NOTICE`、`announce`、`STAMP`
-
-- 早割の単価: `EARLY`。最上位の称号に必要な累計の早割: `SWIFT`
-- 最後の称号: `rankOf`。裏称号: `secret`。シェア文に付けるURL: `PLAY`(公開先を変えたら差し替える)
-- PCとスマホの判別: `dev`。操作説明は `.ctl.pc` と `.ctl.touch`
-
-変えたら `node scripts/balance.js` の自動プレイで、クリア率と出禁になる日を確認する。
+遊びの計算を変えたら `npm run balance` で、クリア率と出禁になる日を確認する。
 
 ## ほかの版
 

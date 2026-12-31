@@ -1,7 +1,11 @@
 // 自動プレイで難しさを確かめる。使い方: node scripts/balance.js [回数]
-const fs = require('fs'), path = require('path');
-const src = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1];
-const { newGame, step, free, GOODS, W, H, TOP, LIMIT, N, safeOf, invoice, BAN, GOAL, SLOW } = new Function(src + ';return{newGame,step,free,GOODS,W,H,TOP,LIMIT,N,safeOf,invoice,BAN,GOAL,SLOW}')();
+import { W, H, TOP, BAN, GOAL, SLOW } from '../public/js/rules/config.js';
+import { GOODS } from '../public/js/rules/goods.js';
+import { free } from '../public/js/rules/walls.js';
+import { newGame } from '../public/js/rules/store.js';
+import { step } from '../public/js/rules/step.js';
+import { invoice } from '../public/js/rules/invoice.js';
+
 const M = Number(process.argv[2]) || 60, Q = 10, CX = W / Q, CY = H / Q;
 let open = [];
 const scan = () => { open = [...Array(CX * CY)].map((_, i) => { const x = (i % CX + .5) * Q, y = ((i / CX | 0) + .5) * Q, [a, b] = free(x, y, 12); return Math.hypot(a - x, b - y) < .5; }); }; // 段ボールで通れない所は日ごとに変わる

@@ -1,0 +1,9 @@
+{
+  "name": "garagara_errand",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "npx --yes serve public",
+    "balance": "node scripts/balance.js"
+  }
+}
