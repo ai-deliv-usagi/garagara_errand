@@ -18,16 +18,22 @@
 
 ## 遊ぶ
 
+https://ai-deliv-usagi.github.io/garagara_errand/
+
+`main` に入れると、GitHub Pages が `docs/` を自動で公開する。
+
+手元で動かすとき:
+
 ```
 npm start
 ```
 
-表示されたURL(ふつうは http://localhost:3000 )をブラウザで開く。ビルドは不要で、`public/` をそのまま置けば公開できる。ファイルを分けて読み込むため、`index.html` をダブルクリックで直接開いても動かない。three.js 0.158.0 を jsDelivr から読み込むので、ネット接続がいる。
+表示されたURL(ふつうは http://localhost:3000 )をブラウザで開く。ビルドは不要で、`docs/` をそのまま置けばほかの場所でも公開できる。ファイルを分けて読み込むため、`index.html` をダブルクリックで直接開いても動かない。three.js 0.158.0 を jsDelivr から読み込むので、ネット接続がいる。
 
 ## ファイルの分け方
 
 ```
-public/
+docs/
   index.html        画面の部品(タイトル、レシート、結果)
   css/style.css     見た目
   js/

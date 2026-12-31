@@ -1,10 +1,10 @@
 // 自動プレイで難しさを確かめる。使い方: node scripts/balance.js [回数]
-import { W, H, TOP, BAN, GOAL, SLOW } from '../public/js/rules/config.js';
-import { GOODS } from '../public/js/rules/goods.js';
-import { free } from '../public/js/rules/walls.js';
-import { newGame } from '../public/js/rules/store.js';
-import { step } from '../public/js/rules/step.js';
-import { invoice } from '../public/js/rules/invoice.js';
+import { W, H, TOP, BAN, GOAL, SLOW } from '../docs/js/rules/config.js';
+import { GOODS } from '../docs/js/rules/goods.js';
+import { free } from '../docs/js/rules/walls.js';
+import { newGame } from '../docs/js/rules/store.js';
+import { step } from '../docs/js/rules/step.js';
+import { invoice } from '../docs/js/rules/invoice.js';
 
 const M = Number(process.argv[2]) || 60, Q = 10, CX = W / Q, CY = H / Q;
 let open = [];

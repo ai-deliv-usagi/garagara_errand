@@ -35,4 +35,4 @@ export const ARC = 0.6; // 片側の広がり(ラジアン)
 
 // --- 操作とシェア
 export const STICK = 30; // 指を何px動かすと全力になるか。小さいほど敏感
-export const PLAY = 'https://claude.ai/artifact/Njrr1PYVZ8L3YA6e3fQqiR'; // シェアに付ける遊べるURL。公開先を変えたら差し替える
+export const PLAY = 'https://ai-deliv-usagi.github.io/garagara_errand/'; // シェアに付ける遊べるURL。公開先を変えたら差し替える
