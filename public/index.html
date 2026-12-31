@@ -41,7 +41,7 @@ button{font:800 17px/1.1 inherit;font-family:inherit;min-height:52px;border:0;bo
 <button id="snd">音ON</button>
 <div id="title"><div class="card">
 <h1>閉店まで30秒!</h1>
-<ul><li>画面をなぞってカートを動かす</li><li>商品にぶつかると<b>上に積まれる</b></li><li>つぶす、落とす、突っ込むと<b>被害総額</b>に加算</li><li>閉店前にレジへ。<b>途中で切り上げてもいい</b></li></ul>
+<ul><li id="how">画面をなぞってカートを動かす</li><li>商品にぶつかると<b>上に積まれる</b></li><li>つぶす、落とす、突っ込むと<b>被害総額</b>に加算</li><li>閉店前にレジへ。<b>途中で切り上げてもいい</b></li></ul>
 <button class="go" id="go" disabled>準備中…</button></div></div>
 <div id="res" hidden><div class="card"><div id="st" hidden></div><h2 id="hl"></h2><p id="sum"></p><ul id="rl"></ul><div id="tot"><span>被害総額</span><b id="yen">¥0</b></div>
 <div class="row"><button class="go" id="again">もう一回</button><button class="line" id="other">別の売り場</button></div></div></div>
@@ -251,6 +251,9 @@ function buildCart(){
   for(const x of[-4.5,4.5]){const q=grp(P(BOX,'#23407c',0,-7,0,6,14,6),P(BOX,'#fff',0,-13,-2,6.5,3.5,10));q.position.set(x,15,0);legs.push(q);man.add(q)}
   man.position.z=30;cart.add(man);sc.add(cart,stackG);
 }
+// 足元の矢印(向きと強さ)と、カーソルの行き先の輪
+const mk=(geo,o)=>{const m=new T.Mesh(geo,new T.MeshBasicMaterial({color:'#e2382b',transparent:true,opacity:o,depthTest:false,side:T.DoubleSide}));m.rotation.x=-Math.PI/2;m.renderOrder=3;sc.add(m);return m};
+const arrow=mk(new T.ShapeGeometry(new T.Shape([[-9,34],[0,52],[9,34],[0,39]].map(p=>new T.Vector2(...p)))),.85),ring=mk(new T.RingGeometry(9,12,28),.7);
 /* ---------- 飛び散り ---------- */
 const BN=90,bi=new T.InstancedMesh(new T.SphereGeometry(1,6,5),new T.MeshLambertMaterial(),BN);bi.frustumCulled=false;const _m=new T.Matrix4(),_c=new T.Color();for(let i=0;i<BN;i++)bi.setColorAt(i,_c.set('#fff'));sc.add(bi);
 function burst(x,y,z,c,n){for(let i=0;i<n;i++){const a=Math.random()*6.3,v=30+Math.random()*130;bits.push({x,y,z,vx:Math.cos(a)*v,vz:Math.sin(a)*v,vy:60+Math.random()*150,r:1.5+Math.random()*3.5,c,l:.7+Math.random()*.6})}bits=bits.slice(-BN)}
@@ -289,6 +292,8 @@ function sync(dt){
   reg.userData.ar.position.y=38+Math.sin(clock*6)*5;reg.userData.ar.visible=reg.userData.s.visible=mode!=='end';
   bits.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vy-=420*dt;if(b.y<1.5){b.y=1.5;b.vx*=.8;b.vz*=.8;b.vy=0}b.l-=dt});bits=bits.filter(b=>b.l>0);
   for(let i=0;i<BN;i++){const b=bits[i];if(b){_m.makeScale(b.r,b.r,b.r).setPosition(b.x,b.y,b.z);bi.setColorAt(i,_c.set(b.c))}else _m.makeScale(0,0,0);bi.setMatrixAt(i,_m)}bi.instanceMatrix.needsUpdate=true;bi.instanceColor.needsUpdate=true;
+  const pw=mode==='play'?Math.hypot(...inp):0;arrow.visible=pw>.05;if(arrow.visible){arrow.position.set(G.x,2,G.y);arrow.rotation.z=Math.atan2(-inp[0],-inp[1]);const q=.7+.45*pw;arrow.scale.set(q,q,1)}
+  ring.visible=mode==='play'&&!!mouse&&!joy&&mouse.wx!==undefined;if(ring.visible)ring.position.set(mouse.wx,2,mouse.wz);
   fly(dt);
   // 明るさ: 閉店が近いと暗くなる
   const dark=mode==='end'&&G.over==='closed'?.62:mode==='play'&&G.t<10?.38*(1-G.t/10):0;hemi.intensity+=(1.75*(1-dark)-hemi.intensity)*Math.min(1,dt*4);sun.intensity+=(1.7*(1-dark)-sun.intensity)*Math.min(1,dt*4);
@@ -356,21 +361,30 @@ function start(s){wake();hush();seed=s;G=newGame(s);reset();fl=[];bits=[];shake=
 $('go').onclick=$('again').onclick=()=>start(seed);$('other').onclick=()=>start(Math.random()*2**31|0);
 $('snd').onclick=()=>{mute=!mute;if(mute){hush();try{speechSynthesis.cancel()}catch{}}$('snd').textContent=mute?'音OFF':'音ON'};
 const STICK=30;   // 指を何px動かすと全力になるか。小さいほど敏感
-// 触った所を中心にしたスティック。引いた向きへ進む
-addEventListener('pointerdown',e=>{if(mode!=='play'||e.target.closest('button'))return;joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}});
+/* マウス: 押さなくても、キャラから見てカーソルのある方へ走る。
+   画面の座標ではなく床の上の距離で測るので、奥行きで縮んで見える上下も左右と同じ感覚になる */
+const NEAR=11,FULL=40;   // 床の上でキャラからこの距離までは止まる / この距離で全力
+let mouse=null;const ray=new T.Raycaster(),nd=new T.Vector2();
+function aim(){
+  nd.set(mouse.x/VW*2-1,1-mouse.y/VH*2);ray.setFromCamera(nd,cam);const o=ray.ray.origin,d=ray.ray.direction,t=(18-o.y)/Math.min(d.y,-.06);
+  const x=o.x+d.x*t-G.x,y=o.z+d.z*t-G.y,l=Math.hypot(x,y)||1,q=Math.max(0,Math.min(1,(l-NEAR)/(FULL-NEAR)));mouse.wx=G.x+x;mouse.wz=G.y+y;return[x/l*q,y/l*q]}
+addEventListener('pointermove',e=>{if(e.pointerType==='mouse')mouse={x:e.clientX,y:e.clientY}});
+document.documentElement.addEventListener('mouseleave',()=>mouse=null);
+// 指: 触った所を中心にしたスティック。引いた向きへ進む
+addEventListener('pointerdown',e=>{if(mode!=='play'||e.pointerType==='mouse'||e.target.closest('button'))return;joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}});
 addEventListener('pointermove',e=>{if(!joy||e.pointerId!==joy.id)return;let x=e.clientX-joy.x,y=e.clientY-joy.y;const d=Math.hypot(x,y),m=STICK;if(d>m){joy.x+=x*(1-m/d);joy.y+=y*(1-m/d);x*=m/d;y*=m/d}
   // 小さな震えは無視し、まっすぐに近い向きは上下左右へそろえる
   let l=Math.hypot(x,y)/m,q=Math.atan2(y,x);const n=Math.round(q/(Math.PI/2))*Math.PI/2;if(Math.abs(q-n)<.24)q=n;l=l<.14?0:Math.min(1,(l-.14)/.8);joy.dx=Math.cos(q)*l;joy.dy=Math.sin(q)*l});
 for(const v of['pointerup','pointercancel'])addEventListener(v,e=>{if(joy?.id===e.pointerId)joy=null});
 const MAP={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'u',w:'u',ArrowDown:'d',s:'d'};
-addEventListener('keydown',e=>{const m=MAP[e.key];if(m){keys[m]=1;e.preventDefault()}});addEventListener('keyup',e=>{const m=MAP[e.key];if(m)keys[m]=0});addEventListener('blur',()=>keys={});
+addEventListener('keydown',e=>{const m=MAP[e.key];if(m){keys[m]=1;mouse=null;e.preventDefault()}});addEventListener('keyup',e=>{const m=MAP[e.key];if(m)keys[m]=0});addEventListener('blur',()=>keys={});
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
 function fit(){VW=innerWidth;VH=innerHeight;const d=Math.min(2,devicePixelRatio||1);ren.setPixelRatio(d);ren.setSize(VW,VH,false);hv.width=VW*d;hv.height=VH*d;cam.aspect=VW/VH;cam.fov=Math.max(50,Math.min(80,2*Math.atan(Math.tan(.41)/cam.aspect)*180/Math.PI));cam.updateProjectionMatrix()}
-let last=0;
+let last=0,inp=[0,0];
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
   if(mode==='play'){
-    let x=joy?joy.dx:(keys.r||0)-(keys.l||0),y=joy?joy.dy:(keys.d||0)-(keys.u||0);const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}
+    let x=joy?joy.dx:(keys.r||0)-(keys.l||0),y=joy?joy.dy:(keys.d||0)-(keys.u||0);if(mouse&&!joy)[x,y]=aim();inp=[x,y];const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}
     for(let n=0;n<4&&mode==='play';n++)for(const e of step(G,x,y,dt/4))on(e);
     const v=Math.hypot(G.vx,G.vy);rat-=dt*v;if(rat<0){rat=16;noise(.045,.1+kgOf(G)*.014,1900-kgOf(G)*90)}
     warn-=dt;if(Math.hypot(G.sx,G.sz)>.26&&warn<0&&G.stack.length>2){warn=.7;say('グラッ',G.x,ht()+40,G.y,25,'#c77700',.6);tone(500,380,.15,.12)}
@@ -378,7 +392,7 @@ function loop(now){
   shake=Math.max(0,shake-dt*45);kick=Math.max(0,kick-dt*5);if(pa&&(pa.l-=dt)<=0)pa=null;for(const f of fl)f.l-=dt;fl=fl.filter(f=>f.l>0);
   sync(dt);ren.render(sc,cam);hudDraw();requestAnimationFrame(loop);
 }
-const boot=()=>{build();buildCart();G=newGame(seed);reset();addEventListener('resize',fit);fit();$('go').disabled=false;$('go').textContent='入店';requestAnimationFrame(loop)};
+const boot=()=>{if(matchMedia('(hover:hover) and (pointer:fine)').matches)$('how').innerHTML='<b>カーソルの方へ走る</b>。押さなくてOK';build();buildCart();G=newGame(seed);reset();addEventListener('resize',fit);fit();$('go').disabled=false;$('go').textContent='入店';requestAnimationFrame(loop)};
 // 看板の文字に使う書体を待つ。来なくても2秒で始める
 Promise.race([Promise.all([document.fonts.load(`40px "Dela Gothic One"`,'スーパーガラガラお米牛乳'),document.fonts.load(`800 40px "M PLUS Rounded 1c"`,'レジ')]).catch(()=>{}),new Promise(r=>setTimeout(r,2000))]).then(boot);
 }
