@@ -117,14 +117,14 @@ function hazards(seed,d,st){
   const spots=shuf(AX.flatMap(x=>[...AY.map(y=>[x,y]),[x,TOP+190],[x,TOP+418]]).concat(AY.map(y=>[118,y]),AY.map(y=>[282,y])),r).filter(p=>far(p)&&crates.every(c=>Math.abs(p[0]-c[0]-37)>40||Math.abs(p[1]-c[1]-13)>50));
   const aunts=[];for(let i=0;i<(D.aunt||0);i++){const a=i%3,b=i%2;aunts.push({x:AX[a],y:AY[b],px:AX[a],py:AY[b],tx:AX[a],ty:AY[b],i:a,j:b,busy:0,bait:null,vx:0,vy:0,cd:0,id:i})}
   return{crates,wet:spots.slice(0,D.wet||0).map(([x,y])=>({x,y,r:35})),aunts,boss:D.boss?{x:200,y:AY[1],a:-Math.PI/2}:null,dark:!!D.dark}}
-// 店長の視界(扇形)。見られている間の被害は倍になる
-const SEE=150,ARC=.6,seen=G=>{const b=G.boss;if(!b)return false;const dx=G.x-b.x,dy=G.y-b.y,l=Math.hypot(dx,dy);let d=Math.atan2(dy,dx)-b.a;d=Math.atan2(Math.sin(d),Math.cos(d));return l<SEE&&(l<30||Math.abs(d)<ARC)&&clear(b.x,b.y,G.x,G.y)};
-function newGame(seed,day=1,debt=0){const st=makeStore(seed,day),hz=hazards(seed,day,st);CRATES=hz.crates;return{st,day,debt,...hz,left:st.items.map(i=>({...i})),floor:[],stack:[],x:st.S,y:TOP+596,vx:0,vy:0,sx:0,sz:0,vsx:0,vsz:0,t:DAYS[day].t,slip:0,inWet:false,soft:null,crashCd:0,fx:0,fy:-1,cool:0,over:null,log:[],lost:[],bill:[],hit:{},dmg:0}}
+// 店長の視界(扇形)。この中で走ると止められて注意料。歩いていれば前を通っても平気
+const SCOLD=1000,SEE=150,ARC=.6,seen=G=>{const b=G.boss;if(!b)return false;const dx=G.x-b.x,dy=G.y-b.y,l=Math.hypot(dx,dy);let d=Math.atan2(dy,dx)-b.a;d=Math.atan2(Math.sin(d),Math.cos(d));return l<SEE&&(l<30||Math.abs(d)<ARC)&&clear(b.x,b.y,G.x,G.y)};
+function newGame(seed,day=1,debt=0){const st=makeStore(seed,day),hz=hazards(seed,day,st);CRATES=hz.crates;return{st,day,debt,...hz,left:st.items.map(i=>({...i})),floor:[],stack:[],x:st.S,y:TOP+596,vx:0,vy:0,sx:0,sz:0,vsx:0,vsz:0,t:DAYS[day].t,slip:0,inWet:false,stun:0,calm:0,soft:null,crashCd:0,fx:0,fy:-1,cool:0,over:null,log:[],lost:[],bill:[],hit:{},dmg:0}}
 // 荷物が重いと最高速は落ちるが、そのぶん勢いがつく。境目も同じ割合で下げるので、全速はいつも危なく、ゆっくりはいつも安全
 const drag=G=>1+kgOf(G)*.055,rush=G=>Math.max(0,Math.min(1,(Math.hypot(G.vx,G.vy)*drag(G)-CALM*.8)/(225-CALM*.8)));   // 0=安全 1=全速。境目(CALM)で約0.27
 const kgOf=G=>G.stack.reduce((a,i)=>a+GOODS[i.k][1],0),hOf=i=>i.bad?6:GOODS[i.k][2];
 const high=G=>G.stack.reduce((a,i)=>a+hOf(i),0);
-function hurt(G,n,yen,ev){G.bill.push({n,yen});G.dmg+=yen;ev.push({e:'yen',yen});if(seen(G)){G.bill.push({n:'店長に見られた',yen});G.dmg+=yen;ev.push({e:'seen'})}}
+function hurt(G,n,yen,ev){G.bill.push({n,yen});G.dmg+=yen;ev.push({e:'yen',yen})}
 function push(G,i,ev){
   G.stack.push(i);ev.push({e:'pick',i});G.vsx+=(Math.random()-.5)*.5;G.vsz+=(Math.random()-.5)*.5;
   if(GOODS[i.k][1]>=2)for(const o of G.stack)if(o!==i&&!o.bad&&GOODS[o.k][3]){o.bad=1;G.log.push({e:'crush',a:i.k,b:o.k});ev.push({e:'crush',a:i.k,b:o.k});hurt(G,GOODS[o.k][0]+'(圧死)',YEN[o.k],ev)}
@@ -145,6 +145,7 @@ function danger(G){
 function step(G,jx,jy,dt){
   const ev=[];if(G.over)return ev;
   CRATES=G.crates;
+  G.stun-=dt;G.calm-=dt;if(G.stun>0)jx=jy=0;
   G.crashCd-=dt;if(G.soft)G.soft.t-=dt;
   const kg=kgOf(G),vm=225/drag(G),wet=G.wet.some(w=>Math.hypot(w.x-G.x,w.y-G.y)<w.r),a=(G.slip>0?.5:15)/(1+kg*.07),ox=G.vx,oy=G.vy;
   G.slip-=dt;if(wet&&!G.inWet&&G.slip<=0&&Math.hypot(ox,oy)*drag(G)>CALM){G.slip=.8;const l=Math.hypot(ox,oy);G.vx=ox/l*vm*1.12;G.vy=oy/l*vm*1.12;ev.push({e:'slip'});G.vsx+=(Math.random()-.5)*2;G.vsz+=(Math.random()-.5)*2}G.inWet=wet;
@@ -173,7 +174,9 @@ function step(G,jx,jy,dt){
   l=Math.hypot(G.sx,G.sz);if(l>.6){G.sx*=.6/l;G.sz*=.6/l}
   for(let n=G.left.length;n--;){const i=G.left[n];if(Math.hypot(i.x-G.x,i.y-G.y)<PICK){G.soft={x:i.x,y:i.y,t:.7};G.left.splice(n,1);push(G,{k:i.k},ev)}}
   for(let n=G.floor.length;n--;){const i=G.floor[n];i.age+=dt;if(!i.broken&&!i.bait&&i.age>.9&&Math.hypot(i.x-G.x,i.y-G.y)<28){G.floor.splice(n,1);push(G,{k:i.k},ev)}}
-  if(G.boss){const b=G.boss;b.a+=dt*.75;const dx=G.x-b.x,dy=G.y-b.y,l=Math.hypot(dx,dy);if(l<29&&l>.1)[G.x,G.y]=free(b.x+dx/l*29,b.y+dy/l*29,R)}
+  if(G.boss){const b=G.boss;if(G.stun>0)b.a=Math.atan2(G.y-b.y,G.x-b.x);else b.a+=dt*.75;
+    if(G.calm<=0&&Math.hypot(G.vx,G.vy)*drag(G)>CALM&&seen(G)){G.stun=1.1;G.calm=3;G.slip=0;hurt(G,'店長の注意料',SCOLD,ev);ev.push({e:'scold'})}
+    const dx=G.x-b.x,dy=G.y-b.y,l=Math.hypot(dx,dy);if(l<29&&l>.1)[G.x,G.y]=free(b.x+dx/l*29,b.y+dy/l*29,R)}
   // おばちゃん: 通路の片側を歩く。反対側を通ればすれ違える。ぶつかった直後と、おとりに夢中の間は無害
   if(jx||jy){const l=Math.hypot(jx,jy);G.fx=jx/l;G.fy=jy/l}
   for(const o of G.aunts){
@@ -397,7 +400,7 @@ function sync(dt){
   if(v>12){let d=Math.atan2(-G.vx,-G.vy)-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*9)}
   const run=mode==='play'?Math.min(1,v/90):0,ph=clock*17;cart.position.set(G.x,run&&!still?Math.abs(Math.sin(ph*2))*.7*run:0,G.y);cart.rotation.y=yaw;
   const hot=mode==='play'?rush(G):0;risk+=((mode==='play'?danger(G):0)-risk)*Math.min(1,dt*16);const sh=still?0:risk;body.rotation.z=Math.sin(clock*64)*.05*sh;body.position.y=Math.abs(Math.sin(clock*57))*1.1*sh;arrow.material.color.setHSL(.6-.6*Math.min(1,risk*1.6),.85,.5);const fast=hot>.27;if(fast&&!still&&Math.random()<dt*70*hot)bits.push({x:G.x-G.vx/v*20+(Math.random()-.5)*16,y:3,z:G.y-G.vy/v*20+(Math.random()-.5)*16,vx:-G.vx*.2,vz:-G.vy*.2,vy:50+Math.random()*50,r:2+Math.random()*2.5,c:'#ffffff',l:.35});
-  legs.forEach((l,i)=>l.rotation.x=Math.sin(ph+i*Math.PI)*.9*run);man.position.y=Math.abs(Math.sin(ph))*2.5*run;man.rotation.x=-.18*run;wheels.forEach(w=>w.rotation.x-=v*dt/4);
+  legs.forEach((l,i)=>l.rotation.x=Math.sin(ph+i*Math.PI)*.9*run);man.position.y=Math.abs(Math.sin(ph))*2.5*run;man.rotation.x=mode==='play'&&G.stun>.12?-.75:-.18*run;wheels.forEach(w=>w.rotation.x-=v*dt/4);
   // 塔。上ほど大きくしなり、傾いた向きへ倒れる
   const h=ht()||1,s=Math.hypot(G.sx,G.sz);let y=0;stackG.position.set(G.x+(still?0:Math.sin(clock*70)*1.3*risk),cart.position.y+BASE+(still?0:Math.abs(Math.sin(clock*57))*1.2*risk),G.y);
   G.stack.forEach((i,n)=>{const o=obj(i,stackG);if(i.bad)squash(o,i.k);const q=y*(.55+.6*y/h)*1.1;i.pop=Math.min(1,(i.pop??0)+dt*5);const b=1+Math.sin(i.pop*Math.PI)*.25;
@@ -407,12 +410,12 @@ function sync(dt){
   reg.userData.ar.position.y=38+Math.sin(clock*6)*5;reg.userData.ar.visible=reg.userData.s.visible=mode!=='end';
   bits.forEach(b=>{b.x+=b.vx*dt;b.y+=b.vy*dt;b.z+=b.vz*dt;b.vy-=420*dt;if(b.y<1.5){b.y=1.5;b.vx*=.8;b.vz*=.8;b.vy=0}b.l-=dt});bits=bits.filter(b=>b.l>0);
   for(let i=0;i<BN;i++){const b=bits[i];if(b){_m.makeScale(b.r,b.r,b.r).setPosition(b.x,b.y,b.z);bi.setColorAt(i,_c.set(b.c))}else _m.makeScale(0,0,0);bi.setMatrixAt(i,_m)}bi.instanceMatrix.needsUpdate=true;bi.instanceColor.needsUpdate=true;
-  const pw=mode==='play'?Math.hypot(...inp):0;arrow.visible=pw>.05;if(arrow.visible){arrow.position.set(G.x,2,G.y);arrow.rotation.z=Math.atan2(-inp[0],-inp[1]);const q=.7+.45*pw;arrow.scale.set(q,q,1)}
+  const pw=mode==='play'?Math.hypot(...inp):0;arrow.visible=pw>.05&&!(G.stun>0);if(arrow.visible){arrow.position.set(G.x,2,G.y);arrow.rotation.z=Math.atan2(-inp[0],-inp[1]);const q=.7+.45*pw;arrow.scale.set(q,q,1)}
   for(const o of auntG.children){const a=o.userData.a,w=Math.atan2(-a.vx,-a.vy);let d=w-o.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.rotation.y+=d*Math.min(1,dt*7);const mad=a.bait?1:0,hop=mode==='play'&&!still?Math.abs(Math.sin(clock*(mad?22:11)+a.id))*(mad?2.2:a.busy>0?1.6:1):0;o.position.set(a.x,hop*3,a.y);o.rotation.z=still?0:Math.sin(clock*11+a.id)*.07;if(a.busy>0)o.rotation.y+=dt*4}
   for(const o of wetG.children){const{rings,shine,w}=o.userData;rings.forEach((q,i)=>{const t=still?.6:(clock*.55+i*.5)%1,z=w.r*(.2+.8*t);q.scale.set(z,z,1)});shine.forEach((q,i)=>q.visible=still||Math.sin(clock*3.2+i*1.9+w.x)>-.35)}
   if(mode==='play'&&(G.inWet&&v>40||G.slip>.25)&&Math.random()<dt*60)for(let i=0;i<2;i++){const a=Math.random()*6.3;bits.push({x:G.x+Math.cos(a)*14,y:3,z:G.y+Math.sin(a)*14,vx:Math.cos(a)*70+G.vx*.3,vz:Math.sin(a)*70+G.vy*.3,vy:90+Math.random()*90,r:1.6+Math.random()*2.6,c:'#8fd6ff',l:.5})}
   if(G.slip>0&&mode==='play'&&!still)cart.rotation.y=yaw+(1-Math.pow(1-(1-G.slip/.8),2))*Math.PI*2;
-  if(G.boss){bossM.rotation.y=-G.boss.a-Math.PI/2;cone.rotation.z=-G.boss.a;cone.material.opacity=seen(G)?.55:.28}
+  if(G.boss){bossM.rotation.y=-G.boss.a-Math.PI/2;cone.rotation.z=-G.boss.a;cone.material.opacity=G.stun>0?.75:seen(G)?.55:.28}
   const dk=G.dark&&mode==='play'?1:0;lamp.intensity+=((dk?300:0)-lamp.intensity)*Math.min(1,dt*5);lamp.position.set(G.x,90,G.y+10);
   fly(dt);
   // 明るさ: 閉店が近いと暗くなる
@@ -475,7 +478,7 @@ function on(e){
   if(e.e==='toss'){const o=objs.get(e.i.src);if(o){objs.delete(e.i.src);objs.set(e.i,o);floorG.add(o)}tone(500,1300,.22,.2);say('ポーイ',G.x,ty,G.y,26,INK,.6);buzz(15);const me=G,hit=G.aunts.filter(a=>a.bait===e.i);if(hit.length){say('特売っ!?',hit[0].x,72,hit[0].y,34,'#8b2fd0',1);tone(900,1500,.12,.2,'square',.1)}if(e.i.broken)setTimeout(()=>{if(G===me)burst(e.i.x,4,e.i.y,splat[e.i.k]||'#fff',14)},450)}
   if(e.e==='grab'){gone(e.i);tone(700,1100,.2,.2,'triangle');say('いただき!',e.o.x,72,e.o.y,30,'#8b2fd0',1.2);burst(e.o.x,40,e.o.y,'#ffd02e',10)}
   if(e.e==='smash'){const[x,y]=e.c;for(const o of crateG.children.slice())if(o.userData.c===e.c)crateG.remove(o);for(let i=0;i<12;i++){const a=Math.atan2(e.vy,e.vx)+(Math.random()-.5)*2.4,q=60+Math.random()*170;chunks.push({x:x+Math.random()*74,y:10+Math.random()*40,z:y+13,vx:Math.cos(a)*q,vz:Math.sin(a)*q,vy:120+Math.random()*200,s:[16,13,15],c:'#c9924f',r:Math.random()*6,w:(Math.random()-.5)*16})}chunks=chunks.slice(-CN);noise(.4,1,420);tone(150,45,.35,.5);shake=15;say('バリバリッ',G.x,ty+10,G.y,38,'#9a5b1c',1.1);buzz([50,20,70])}
-  if(e.e==='seen'){tone(880,440,.18,.22,'square');if(!(G.seenT>clock)){G.seenT=clock+.9;say('見たぞ',G.boss.x,82,G.boss.y,36,'#e2382b',1.1)}}
+  if(e.e==='scold'){[0,.13,.26].forEach(t=>tone(2350,2550,.11,.22,'square',t));tone(2450,2300,.4,.2,'square',.4);shake=6;say('走らない!',G.boss.x,84,G.boss.y,44,'#e2382b',1.3);buzz([80,40,160])}
   if(e.e==='slip'){noise(.35,.7,3200);burst(G.x,4,G.y,'#8fd6ff',22);shake=Math.max(shake,5);tone(1100,250,.35,.2);say('ツルーーッ',G.x,ty,G.y,40,'#1d6fd0',1);buzz(30)}
   if(e.e==='aunt'){noise(.2,.9,500);tone(260,520,.16,.25,'sawtooth');shake=12;say(['ちょっと!','あらやだ!','どきな!','特売よ!'][Math.random()*4|0],e.o.x,70,e.o.y,32,'#8b2fd0',1.1);if(e.v>150)burst(e.o.x,26,e.o.y,'#79c143',12);buzz(50);announce('aunt','おばちゃんには、逆らわないでください')}
   if(e.e==='crush')announce('crush',GOODS[e.b][0]+'の上に'+GOODS[e.a][0]+'を載せないでください');
@@ -499,7 +502,7 @@ async function receipt(me){
   if(!L.length)ul.append(li[0]);cardH=$('res').offsetHeight;
   let n=0;for(let i=0;i<L.length;i++){await wait(L[i].silly?420:170);if(!ok())return;li[i].style.visibility='';n+=L[i].yen;if(L[i].good){$('yen').textContent=yen(n);tone(660,990,.2,.15,'triangle');continue}$('yen').textContent=yen(n);tone(L[i].silly?700:1500,L[i].silly?500:1500,.07,.14,'square')}
   await wait(450);if(!ok())return;$('yen').textContent=yen(net);cum(total);$('rumor').style.visibility='';const win=!out&&day>=GOAL;$('st').textContent=win?rankOf(run.end):out?day+'日目で出禁':stampOf(sum);if(win){[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.35,.16,'triangle',i*.11));for(let i=0;i<6;i++)setTimeout(()=>{if(ok())burst(G.x+(Math.random()-.5)*60,ht()+20,G.y+(Math.random()-.5)*60,['#ffd02e','#ff8d7d','#7cc0ff','#8fd183'][i%4],15)},i*260)};$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
-const NOTICE=[,,'本日、床がたいへん滑ります','本日は、お米とお水の特売日です','本日は大安売り。おばちゃんが集まっております','本日は、割れ物の入荷日です','通路に、荷物を置きっぱなしにしております','本日は、店長が見ております','ただいま停電しております','年に一度の大特売です','本日で10日目です。どうか、無事にお帰りください'];
+const NOTICE=[,,'本日、床がたいへん滑ります','本日は、お米とお水の特売日です','本日は大安売り。おばちゃんが集まっております','本日は、割れ物の入荷日です','通路に、荷物を置きっぱなしにしております','店長が見ております。走らないでください','ただいま停電しております','年に一度の大特売です','本日で10日目です。どうか、無事にお帰りください'];
 const RUMOR=[,,'明日は、床がびしょびしょらしい','明日は、重い物ばかり頼まれるらしい','明日は特売日。おばちゃんが来るらしい','明日は、割れ物ばかり頼まれるらしい','明日は、通路が段ボールだらけらしい','明日は、店長がずっと見ているらしい','明日は、停電するらしい','明日は大特売。おばちゃんが、全員来るらしい','明日で10日目。店長が、全部のせで来るらしい'];
 const rumorOf=d=>RUMOR[d];
 /* ---------- 最後の結果とシェア(ボタンの並びはズゴゴ掃除機とそろえる) ---------- */

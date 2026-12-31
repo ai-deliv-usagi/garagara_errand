@@ -33,6 +33,8 @@ function play(G, f, power, cap = 99, near = power) {
     }
     let sx = jx, sy = jy;
     if (tgt && tgt !== 'reg') { const dx = tgt.x - G.x, dy = tgt.y - G.y, l = Math.hypot(dx, dy); if (l < 95) { const k = near / (Math.hypot(sx, sy) || 1); sx *= k; sy *= k; if (l < 62) { sx = dx / l * near; sy = dy / l * near; } } }
+    // 丁寧な人は、店長の近くでは歩く
+    if (G.boss && near < 1 && Math.hypot(G.x - G.boss.x, G.y - G.boss.y) < 170) { const l = Math.hypot(sx, sy) || 1; if (l > near) { sx *= near / l; sy *= near / l; } }
     step(G, sx, sy, 1 / 120);
   }
 }
