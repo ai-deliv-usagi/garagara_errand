@@ -71,11 +71,11 @@ kbd{display:inline-block;font:800 14px/1 inherit;font-family:inherit;padding:7px
 <div id="fy"><span>被害総額</span><b></b></div>
 <div id="fb" role="img" aria-label="日ごとの被害額の棒グラフ"></div><ul id="fl"></ul><p class="note" id="bestR"></p>
 <div class="row"><button class="go" id="fa">もう一回</button><button class="line" id="ft">タイトルへ</button><a class="btn line" id="share" target="_blank" rel="noopener">シェア</a></div><a class="follow" href="https://x.com/intent/follow?screen_name=ai_deliv_usagi" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.5 22H3.4l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"/></svg><span>作者 @ai_deliv_usagi をフォロー</span></a></div></div>
-<div id="res" hidden><div class="card"><div id="st" hidden></div><h2 id="hl"></h2><p id="sum"></p><ul id="rl"></ul><div id="tot"><span>今日の被害</span><b id="yen">¥0</b></div><div id="cum"><span id="ct"></span><div><i id="cb"></i></div></div><p id="rumor" hidden></p>
+<div id="res" hidden><div class="card"><div id="st" hidden></div><h2 id="hl"></h2><p id="sum"></p><ul id="rl"></ul><div id="tot"><span>今日の合計</span><b id="yen">¥0</b></div><div id="cum"><span id="ct"></span><div><i id="cb"></i></div></div><p id="rumor" hidden></p>
 <div class="row"><button class="go" id="again">もう一回</button><button class="line" id="other">最初から</button></div></div></div>
 <script>
 /* ---------- 遊びの計算(画面に触らない) ---------- */
-const W=400,TOP=88,H=TOP+620,LIMIT=30,R=15,N=10,PICK=42,ASSIST=34,GAIN=.015;   // PICK: 商品を取れる距離 ASSIST: 角を自動でよける幅 GAIN: 揺れやすさ
+const W=400,TOP=88,H=TOP+620,LIMIT=30,R=15,N=10,PICK=42,ASSIST=34,SLOW=.6,CALM=145,SOFT=162,GAIN=.015;   // PICK: 商品を取れる距離 ASSIST: 角を自動でよける幅 SLOW: Shiftの速さ CALM: これより速いとカートが震え、棚に当たると崩れる SOFT: 取る商品がある棚だけの、少し甘い境目 GAIN: 揺れやすさ
 //        名前, kg, 積んだ高さ, つぶれるか
 const GOODS={rice:['お米',5,24],water:['水',4,26],mikan:['みかん箱',3,24],soap:['洗剤',2,24],hakusai:['白菜',2,22],
  egg:['卵',.2,15,1],bread:['食パン',.2,20,1],tomato:['トマト',.2,17,1],ice:['アイス',.2,20,1],chips:['ポテチ',.2,21,1],banana:['バナナ',.2,18,1],
@@ -104,13 +104,15 @@ function toss(G){
   for(const o of G.aunts)if(o.busy<=0&&!o.bait&&Math.hypot(o.x-x,o.y-y)<230&&clear(o.x,o.y,x,y))o.bait=f;
   return ev}
 // ---- 日ごとの店。2日目から濡れた床、3日目からおばちゃん、4日目から閉店が早まる
-const GOAL=10,BAN=30000,PARDON=300,AX=[37,200,363],AY=[TOP+78,TOP+304,TOP+531];   // BAN: 累計この額で出禁 PARDON: 無事1品で店長が許す額 GOAL: 通い切る日数  limitOf: 閉店までの秒数 forgotOf: 買い忘れ1品の額
+const GOAL=10,BAN=30000,PARDON=30,AX=[37,200,363],AY=[TOP+78,TOP+304,TOP+531];   // BAN: 累計この額で出禁 PARDON: 店長が許す額 = PARDON×無事な品数の2乗 GOAL: 通い切る日数  limitOf: 閉店までの秒数 forgotOf: 買い忘れ1品の額
 const limitOf=d=>[,40,37,34,31,29,27,25,23,22,21][Math.min(d,10)],forgotOf=d=>200+d*70,wetOf=d=>d<2?0:Math.min(7,d+1),auntOf=d=>d<3?0:Math.min(5,d-2);
 function hazards(seed,d,S){
   const r=rng(seed^0x5bd1e995),spots=shuf(AX.flatMap(x=>[...AY.map(y=>[x,y]),[x,TOP+190],[x,TOP+418]]).concat(AY.map(y=>[118,y]),AY.map(y=>[282,y])),r).filter(([x,y])=>Math.hypot(x-S,y-TOP-596)>110);
   const aunts=[];for(let i=0;i<auntOf(d);i++){const a=i%3,b=i%2;aunts.push({x:AX[a],y:AY[b],px:AX[a],py:AY[b],tx:AX[a],ty:AY[b],i:a,j:b,busy:0,bait:null,vx:0,vy:0,cd:0,id:i})}
   return{wet:spots.slice(0,wetOf(d)).map(([x,y])=>({x,y,r:33})),aunts}}
-function newGame(seed,day=1,debt=0){const st=makeStore(seed);return{st,day,debt,...hazards(seed,day,st.S),left:st.items.map(i=>({...i})),floor:[],stack:[],x:st.S,y:TOP+596,vx:0,vy:0,sx:0,sz:0,vsx:0,vsz:0,t:limitOf(day),slip:0,fx:0,fy:-1,cool:0,over:null,log:[],lost:[],bill:[],hit:{},dmg:0}}
+function newGame(seed,day=1,debt=0){const st=makeStore(seed);return{st,day,debt,...hazards(seed,day,st.S),left:st.items.map(i=>({...i})),floor:[],stack:[],x:st.S,y:TOP+596,vx:0,vy:0,sx:0,sz:0,vsx:0,vsz:0,t:limitOf(day),slip:0,soft:null,crashCd:0,fx:0,fy:-1,cool:0,over:null,log:[],lost:[],bill:[],hit:{},dmg:0}}
+// 荷物が重いと最高速は落ちるが、そのぶん勢いがつく。境目も同じ割合で下げるので、全速はいつも危なく、ゆっくりはいつも安全
+const drag=G=>1+kgOf(G)*.055,rush=G=>Math.hypot(G.vx,G.vy)*drag(G)>CALM;
 const kgOf=G=>G.stack.reduce((a,i)=>a+GOODS[i.k][1],0),hOf=i=>i.bad?6:GOODS[i.k][2];
 const high=G=>G.stack.reduce((a,i)=>a+hOf(i),0);
 function hurt(G,n,yen,ev){G.bill.push({n,yen});G.dmg+=yen;ev.push({e:'yen',yen})}
@@ -127,7 +129,8 @@ function drop(G,ev){
 // jx,jy: 操作の向きと強さ(長さ0〜1)
 function step(G,jx,jy,dt){
   const ev=[];if(G.over)return ev;
-  const kg=kgOf(G),vm=225/(1+kg*.055),wet=G.wet.some(w=>Math.hypot(w.x-G.x,w.y-G.y)<w.r),a=(wet?1.7:15)/(1+kg*.07),ox=G.vx,oy=G.vy;
+  G.crashCd-=dt;if(G.soft)G.soft.t-=dt;
+  const kg=kgOf(G),vm=225/drag(G),wet=G.wet.some(w=>Math.hypot(w.x-G.x,w.y-G.y)<w.r),a=(wet?1.7:15)/(1+kg*.07),ox=G.vx,oy=G.vy;
   if(wet&&!G.slip&&Math.hypot(G.vx,G.vy)>70){ev.push({e:'slip'});G.vsx+=(Math.random()-.5)*2.4;G.vsz+=(Math.random()-.5)*2.4}G.slip=wet?1:0;
   G.vx+=(jx*vm-G.vx)*Math.min(1,a*dt);G.vy+=(jy*vm-G.vy)*Math.min(1,a*dt);
   const wx=G.x+G.vx*dt,wy=G.y+G.vy*dt;[G.x,G.y]=free(wx,wy,R);
@@ -138,9 +141,10 @@ function step(G,jx,jy,dt){
       if(Math.hypot(G.x-Math.max(bx,Math.min(bx+bw,G.x)),G.y-Math.max(by,Math.min(by+bh,G.y)))>R+1)continue;
       const e=at-lo<hi-at?lo:hi;if(Math.abs(e-at)<ASSIST&&(side||Math.abs(ny)>.9)){const u=Math.sign(e-at)*vm*.55;if(side){if(Math.abs(jy)<.45)G.vy+=(u-G.vy)*Math.min(1,12*dt)}else if(Math.abs(jx)<.45)G.vx+=(u-G.vx)*Math.min(1,12*dt)}}
     if(v>0){G.vx+=nx*v;G.vy+=ny*v;if(v>55)ev.push({e:'bump',v});
-      // 棚に強くぶつかると商品が飛び散る。同じ場所からは1回だけ
-      if(v>105){const b=BLOCKS.slice(0,5).findIndex(([bx,by,bw,bh])=>Math.hypot(G.x-Math.max(bx,Math.min(bx+bw,G.x)),G.y-Math.max(by,Math.min(by+bh,G.y)))<R+1.5),key=b+'/'+Math.round(G.x/44)+'/'+Math.round(G.y/44);
-        if(b>=0&&!G.hit[key]){G.hit[key]=1;const n=3+Math.floor((v-105)/22);ev.push({e:'crash',b,n,v,nx,ny});for(let q=0;q<n;q++)hurt(G,'棚の商品',198,ev)}}}}
+      // 棚: 境目より速いときだけ、超えた分だけ商品が飛び散る。取った直後の棚は境目が甘い。続けて当たっても1.2秒は数えない
+      const lim=G.soft&&G.soft.t>0&&Math.hypot(G.soft.x-G.x,G.soft.y-G.y)<62||G.left.some(i=>Math.hypot(i.x-G.x,i.y-G.y)<62)?SOFT:CALM,v0=v*drag(G);
+      if(v0>lim&&G.crashCd<=0){const b=BLOCKS.slice(0,5).findIndex(([bx,by,bw,bh])=>Math.hypot(G.x-Math.max(bx,Math.min(bx+bw,G.x)),G.y-Math.max(by,Math.min(by+bh,G.y)))<R+1.5),key=b+'/'+Math.round(G.x/44)+'/'+Math.round(G.y/44);
+        if(b>=0&&!G.hit[key]){G.hit[key]=1;G.crashCd=1.2;const n=2+Math.floor((v0-lim)/9);ev.push({e:'crash',b,n,v,nx,ny});for(let q=0;q<n;q++)hurt(G,'棚の商品',198,ev)}}}}
   // 塔の揺れ。高いほどゆっくり大きく、上が重いほど強く揺れる
   const ht=high(G);let m=0,mh=0,y=0;for(const i of G.stack){const w=GOODS[i.k][1]+.4;mh+=w*(y+hOf(i)/2);m+=w;y+=hOf(i)}
   if(ht){const top=mh/m/(ht/2),k=190/(1+ht/38),ax=(G.vx-ox)/dt,ay=(G.vy-oy)/dt,cap=ax=>Math.max(-2600,Math.min(2600,ax));
@@ -149,7 +153,7 @@ function step(G,jx,jy,dt){
   else G.sx=G.sz=G.vsx=G.vsz=0;
   let l=Math.hypot(G.sx,G.sz);G.cool-=dt;if(l>.4&&G.stack.length&&G.cool<=0){drop(G,ev);G.cool=.28;G.sx*=.75;G.sz*=.75;G.vsx*=.4;G.vsz*=.4}
   l=Math.hypot(G.sx,G.sz);if(l>.6){G.sx*=.6/l;G.sz*=.6/l}
-  for(let n=G.left.length;n--;){const i=G.left[n];if(Math.hypot(i.x-G.x,i.y-G.y)<PICK){G.left.splice(n,1);push(G,{k:i.k},ev)}}
+  for(let n=G.left.length;n--;){const i=G.left[n];if(Math.hypot(i.x-G.x,i.y-G.y)<PICK){G.soft={x:i.x,y:i.y,t:.7};G.left.splice(n,1);push(G,{k:i.k},ev)}}
   for(let n=G.floor.length;n--;){const i=G.floor[n];i.age+=dt;if(!i.broken&&!i.bait&&i.age>.9&&Math.hypot(i.x-G.x,i.y-G.y)<28){G.floor.splice(n,1);push(G,{k:i.k},ev)}}
   // おばちゃん: 通路の片側を歩く。反対側を通ればすれ違える。ぶつかった直後と、おとりに夢中の間は無害
   if(jx||jy){const l=Math.hypot(jx,jy);G.fx=jx/l;G.fy=jy/l}
@@ -178,15 +182,16 @@ function invoice(G){
   const m=new Map();for(const{n,yen}of G.bill){const o=m.get(n)||{n,c:0,yen:0};o.c++;o.yen+=yen;m.set(n,o)}
   const a=[...m.values()].sort((p,q)=>q.yen-p.yen),x=[];
   if(G.over==='closed')x.push([G.day>1?`残業代(${G.day}日連続)`:'店員さんの残業代',2400+(G.day-1)*1200]);
-  const miss=G.over==='paid'?G.left.length+G.floor.filter(i=>!i.broken&&!i.bait).length:0;if(miss)x.push([`買い忘れ${miss}品、家族の小言`,miss*forgotOf(G.day)]);
+  const miss=G.over==='paid'?G.left.length+G.floor.filter(i=>!i.broken&&!i.bait).length:0;if(miss)x.push([`買い忘れ${miss}品、家族の小言`,Math.round(forgotOf(G.day)*miss*(miss+1)/100)*10]);
   if(G.log.some(e=>e.b==='egg'))x.push(['卵を産んだ鶏への謝罪',1000]);
   if(Object.keys(G.hit).length>=3)x.push(['並べ直した人の腰痛',3800]);
   if(G.dmg>=4000)x.push(['店長の胃薬',1280]);
   if(G.dmg>=9000)x.push(['店長の有給',12000]);
   const top=a.slice(0,5),rest=a.slice(5);if(rest.length)top.push({n:'ほか'+rest.reduce((q,o)=>q+o.c,0)+'件',c:1,yen:rest.reduce((q,o)=>q+o.yen,0)});
   const L=[...top,...x.map(([n,yen])=>({n,c:1,yen,silly:1}))],sum=L.reduce((q,o)=>q+o.yen,0),ok=G.over==='paid'?safeOf(G):0;
-  if(ok)L.push({n:`店長のゆるし(無事${ok}品)`,c:1,yen:-ok*PARDON,good:1});
-  return{L,sum,debt:Math.max(0,G.debt+sum-ok*PARDON)}
+  const cut=Math.min(ok*ok*PARDON,G.debt+sum);   // 累計が0になる分までしか引かない
+  if(cut)L.push({n:`店長のゆるし(無事${ok}品)`,c:1,yen:-cut,good:1});
+  return{L,sum,net:sum-cut,debt:G.debt+sum-cut}
 }
 const STAMP=[[18000,'店長、放心'],[9000,'店長、激怒'],[5000,'店長がマーク中'],[2500,'要注意人物'],[1,'ややドジ'],[0,'神客']];
 const stampOf=y=>STAMP.find(o=>y>=o[0])[1],yen=n=>(n<0?'−':'')+'¥'+Math.abs(Math.round(n)).toLocaleString('ja-JP');
@@ -290,6 +295,11 @@ function build(){
   const wall=P(BOX,'#ffe9a8',W/2,60,TOP-6,W+24,120,12),sign=plane(label('スーパー ガラガラ','#e2382b','#fff',1024,160,112),W/2,86,TOP+.6,300,47);
   sides.add(...[-6,W+6].flatMap(x=>[P(BOX,'#ffe9a8',x,17,(TOP+H)/2,12,34,H-TOP),P(BOX,'#e2382b',x,35,(TOP+H)/2,13,4,H-TOP)]));
   world.add(fm,wall,sign,sides);
+  const lot=new T.Mesh(new T.PlaneGeometry(3200,3200),M('#56627c'));lot.rotation.x=-Math.PI/2;lot.position.set(W/2,-2,500);lot.receiveShadow=true;world.add(lot);
+  const LINE='#c9d2e4',flat=(x,z,w,h,c)=>{const q=new T.Mesh(new T.PlaneGeometry(w,h),M(c));q.rotation.x=-Math.PI/2;q.position.set(x,-1.2,z);world.add(q)};
+  flat(W/2,H+26,W+24,40,'#aab4c8');
+  for(const side of[-1,1])for(let c=0;c<3;c++)for(let i=0;i<9;i++){const x=W/2+side*(330+c*215),z=TOP+i*88-20;flat(x,z,120,4,LINE);
+    if((i*7+c*5+(side>0?3:0))%4<2&&i<8){const k=['#e8edf6','#d9534a','#4f86d9','#f0c04a','#7d8799'][(i+c*2+(side>0?1:0))%5];world.add(P(BOX,k,x,15,z+44,96,18,44),P(BOX,k,x-side*4,29,z+44,52,14,38),P(BOX,'#1d2740',x-side*4,30,z+44,54,9,34));for(const q of[-30,30])world.add(P(CYL,INK,x+q,7,z+44,16,46,16,Math.PI/2))}}
   const m=new T.Matrix4(),col=new T.Color();
   BLOCKS.forEach(([x,y,w,h],b)=>{
     const o=new T.Group(),low=b===5,sh=low?20:30;o.position.set(x+w/2,0,y+h/2);
@@ -357,6 +367,7 @@ function sync(dt){
   $('toss').hidden=mode!=='play';$('toss').classList.toggle('off',!G.stack.length);
   if(v>12){let d=Math.atan2(-G.vx,-G.vy)-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*9)}
   const run=mode==='play'?Math.min(1,v/90):0,ph=clock*17;cart.position.set(G.x,run&&!still?Math.abs(Math.sin(ph*2))*.7*run:0,G.y);cart.rotation.y=yaw;
+  const fast=mode==='play'&&rush(G);cart.rotation.z=fast&&!still?Math.sin(clock*70)*.07:0;cart.rotation.x=fast&&!still?Math.cos(clock*61)*.05:0;arrow.material.color.set(fast?'#e2382b':'#1d6fd0');if(fast&&!still&&Math.random()<dt*26)bits.push({x:G.x-G.vx/v*20+(Math.random()-.5)*16,y:3,z:G.y-G.vy/v*20+(Math.random()-.5)*16,vx:-G.vx*.2,vz:-G.vy*.2,vy:50+Math.random()*50,r:2+Math.random()*2.5,c:'#ffffff',l:.35});
   legs.forEach((l,i)=>l.rotation.x=Math.sin(ph+i*Math.PI)*.9*run);man.position.y=Math.abs(Math.sin(ph))*2.5*run;man.rotation.x=-.18*run;wheels.forEach(w=>w.rotation.x-=v*dt/4);
   // 塔。上ほど大きくしなり、傾いた向きへ倒れる
   const h=ht()||1,s=Math.hypot(G.sx,G.sz);let y=0;stackG.position.set(G.x,cart.position.y+BASE,G.y);
@@ -377,7 +388,7 @@ function sync(dt){
   const f=2*Math.tan(cam.fov*Math.PI/360);
   if(mode==='end'&&endT>.5){const back=Math.atan2(Math.sin(yaw),Math.cos(yaw)),a=(still?.25:Math.sin(endT*.45)*.6)+(Math.abs(back)<1.3?(back>0?-1:1)*1.05:0),q=Math.min(.68,(cardH+20)/VH),D=Math.max(110,(h+66)/((1-q)*.86*f)),ly=(h+50)/2-q/2*D*f;want.set(G.x+Math.sin(a)*D,h*.45+48,G.y+Math.cos(a)*D);wl.set(G.x,ly,G.y);want.y=ly+D*.3;shelves.forEach(s=>s.o.visible=s.z<G.y+4);sides.visible=false}
   else if(mode==='title'){want.set(W/2+Math.sin(clock*.25)*70,250,H+70);wl.set(W/2,0,430)}
-  else{const cx=G.x*.62+W/2*.38;const z=VW<VH?1.22:1.4;want.set(cx,285*z+h*.4,G.y+178*z+h*.2);wl.set(cx,14+h*.2,G.y-(VW<VH?34:22))}
+  else{const cx=G.x*.62+W/2*.38;const z=VW<VH?1.18:1.2;want.set(cx,285*z+h*.4,G.y+178*z+h*.2);wl.set(cx,14+h*.2,G.y-(VW<VH?34:22))}
   const e=camReady?1-Math.exp(-dt*(mode==='end'?3.2:11)):1;camReady=true;cam.position.lerp(want,e);look.lerp(wl,e);cam.lookAt(look);
   if(shake>0&&!still){cam.position.x+=(Math.random()-.5)*shake*.8;cam.position.y+=(Math.random()-.5)*shake*.8}
 }
@@ -446,12 +457,12 @@ function finish(){
 }
 // レシートを1行ずつ打ち、合計を数え上げて、判子を押す
 async function receipt(me){
-  const{L,sum,debt:total}=invoice(me),out=me.over==='banned'||total>=BAN,ul=$('rl'),ok=()=>mode==='end'&&G===me,wait=t=>still?0:new Promise(r=>setTimeout(r,t));
+  const{L,sum,net,debt:total}=invoice(me),out=me.over==='banned'||total>=BAN,ul=$('rl'),ok=()=>mode==='end'&&G===me,wait=t=>still?0:new Promise(r=>setTimeout(r,t));
   ul.textContent='';$('yen').textContent='¥0';$('st').hidden=true;$('st').className='';const cum=v=>{$('ct').textContent=`累計 ${yen(v)} / 出禁 ${yen(BAN)}`;$('cb').style.width=Math.min(100,v/BAN*100)+'%'};cum(me.debt);$('rumor').hidden=false;$('rumor').textContent=!out&&day>=GOAL?`店長が根負けした。残った被害は${yen(total)}`:out?'店長「二度と来ないでください」':'うわさ: '+rumorOf(day+1);$('rumor').style.visibility='hidden';
   const li=L.length?L.map(o=>{const e=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.textContent=o.n+(o.c>1?' ×'+o.c:'');b.textContent=yen(o.yen);if(o.silly)e.className='silly';if(o.good)e.className='good';e.append(a,b);e.style.visibility='hidden';ul.append(e);return e}):[Object.assign(document.createElement('li'),{textContent:'被害なし。店員さんが感動しています'})];
   if(!L.length)ul.append(li[0]);cardH=$('res').offsetHeight;
-  let n=0;for(let i=0;i<L.length;i++){await wait(L[i].silly?420:170);if(!ok())return;li[i].style.visibility='';if(L[i].good){tone(660,990,.2,.15,'triangle');continue}n+=L[i].yen;$('yen').textContent=yen(n);tone(L[i].silly?700:1500,L[i].silly?500:1500,.07,.14,'square')}
-  await wait(450);if(!ok())return;$('yen').textContent=yen(sum);cum(total);$('rumor').style.visibility='';const win=!out&&day>=GOAL;$('st').textContent=win?rankOf(run.end):out?day+'日目で出禁':stampOf(sum);if(win){[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.35,.16,'triangle',i*.11));for(let i=0;i<6;i++)setTimeout(()=>{if(ok())burst(G.x+(Math.random()-.5)*60,ht()+20,G.y+(Math.random()-.5)*60,['#ffd02e','#ff8d7d','#7cc0ff','#8fd183'][i%4],15)},i*260)};$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
+  let n=0;for(let i=0;i<L.length;i++){await wait(L[i].silly?420:170);if(!ok())return;li[i].style.visibility='';n+=L[i].yen;if(L[i].good){$('yen').textContent=yen(n);tone(660,990,.2,.15,'triangle');continue}$('yen').textContent=yen(n);tone(L[i].silly?700:1500,L[i].silly?500:1500,.07,.14,'square')}
+  await wait(450);if(!ok())return;$('yen').textContent=yen(net);cum(total);$('rumor').style.visibility='';const win=!out&&day>=GOAL;$('st').textContent=win?rankOf(run.end):out?day+'日目で出禁':stampOf(sum);if(win){[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.35,.16,'triangle',i*.11));for(let i=0;i<6;i++)setTimeout(()=>{if(ok())burst(G.x+(Math.random()-.5)*60,ht()+20,G.y+(Math.random()-.5)*60,['#ffd02e','#ff8d7d','#7cc0ff','#8fd183'][i%4],15)},i*260)};$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
 const NOTICE=[,,'本日、床がたいへん滑りやすくなっております','本日は特売日です。おばちゃんにご注意ください','本日より、閉店時間をさらに早めます','お客様は、当店の要注意リストに載っています'];const LASTDAY='本日で10日目です。どうか、無事にお帰りください';
 const RUMOR=[,,'明日は、床がびしょびしょらしい','明日は特売日。おばちゃんが来るらしい','店長が、閉店をもっと早めるらしい'];
 const rumorOf=d=>d===GOAL?'明日で10日目。店長が、覚悟を決めたらしい':RUMOR[d]??['おばちゃんが、仲間を呼んだらしい','床が、前よりすべるらしい','店長が、あなたの写真をレジに貼ったらしい'][d%3];
@@ -483,7 +494,7 @@ $('toss').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagatio
 $('snd').onclick=()=>{mute=!mute;if(mute){hush();try{speechSynthesis.cancel()}catch{}}$('snd').textContent=mute?'音OFF':'音ON'};
 const STICK=30;   // 指を何px動かすと全力になるか。小さいほど敏感
 // 指: 触った所を中心にしたスティック。引いた向きへ進む
-addEventListener('pointerdown',e=>{if(mode!=='play'||e.pointerType==='mouse'||e.target.closest('button'))return;joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}});
+addEventListener('pointerdown',e=>{if(mode!=='play'||e.target.closest('button'))return;joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}});
 addEventListener('pointermove',e=>{if(!joy||e.pointerId!==joy.id)return;let x=e.clientX-joy.x,y=e.clientY-joy.y;const d=Math.hypot(x,y),m=STICK;if(d>m){joy.x+=x*(1-m/d);joy.y+=y*(1-m/d);x*=m/d;y*=m/d}
   // 小さな震えは無視し、まっすぐに近い向きは上下左右へそろえる
   let l=Math.hypot(x,y)/m,q=Math.atan2(y,x);const n=Math.round(q/(Math.PI/2))*Math.PI/2;if(Math.abs(q-n)<.24)q=n;l=l<.14?0:Math.min(1,(l-.14)/.8);joy.dx=Math.cos(q)*l;joy.dy=Math.sin(q)*l});
@@ -499,9 +510,9 @@ let last=0,inp=[0,0];
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
   if(mode==='play'){
-    let x=joy?joy.dx:(keys.r||0)-(keys.l||0),y=joy?joy.dy:(keys.d||0)-(keys.u||0);if(!joy&&keys.slow){x*=.6;y*=.6}inp=[x,y];const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}
+    let x=joy?joy.dx:(keys.r||0)-(keys.l||0),y=joy?joy.dy:(keys.d||0)-(keys.u||0);if(!joy&&keys.slow){x*=SLOW;y*=SLOW}inp=[x,y];const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}
     for(let n=0;n<4&&mode==='play';n++)for(const e of step(G,x,y,dt/4))on(e);
-    const v=Math.hypot(G.vx,G.vy);rat-=dt*v;if(rat<0){rat=16;noise(.045,.1+kgOf(G)*.014,1900-kgOf(G)*90)}
+    const v=Math.hypot(G.vx,G.vy);rat-=dt*v;if(rat<0){const f=rush(G);rat=f?11:20;noise(f?.06:.03,f?.42:.07+kgOf(G)*.008,f?2600:1500-kgOf(G)*60);if(f)tone(150,95,.05,.09,'square')}
     warn-=dt;if(Math.hypot(G.sx,G.sz)>.26&&warn<0&&G.stack.length>2){warn=.7;say('グラッ',G.x,ht()+40,G.y,25,'#c77700',.6);tone(500,380,.15,.12)}
   }else if(mode==='end'){endT+=dt;for(const i of G.floor)i.age+=dt}
   shake=Math.max(0,shake-dt*45);kick=Math.max(0,kick-dt*5);if(pa&&(pa.l-=dt)<=0)pa=null;for(const f of fl)f.l-=dt;fl=fl.filter(f=>f.l>0);
