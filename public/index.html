@@ -108,7 +108,7 @@ function toss(G){
   for(const o of G.aunts)if(o.busy<=0&&!o.bait&&Math.hypot(o.x-x,o.y-y)<230&&clear(o.x,o.y,x,y))o.bait=f;
   return ev}
 // ---- 日ごとの出来事
-const GOAL=10,BAN=30000,PARDON=30,AX=[37,200,363],AY=[TOP+78,TOP+304,TOP+531];   // BAN: 累計この額で出禁 PARDON: 店長が許す額 = PARDON×無事な品数の2乗 GOAL: 通い切る日数  forgotOf: 買い忘れ1品の額
+const GOAL=10,BAN=30000,PARDON=30,EARLY=50,AX=[37,200,363],AY=[TOP+78,TOP+304,TOP+531];   // BAN: 累計この額で出禁 PARDON: 店長が許す額 = PARDON×無事な品数の2乗 EARLY: 残り1秒あたりの早割 GOAL: 通い切る日数  forgotOf: 買い忘れ1品の額
 const forgotOf=d=>300+d*100;
 function hazards(seed,d,st){
   const D=DAYS[d],r=rng(seed^0x5bd1e995),S=st.S,far=([x,y])=>Math.hypot(x-S,y-TOP-596)>110&&Math.hypot(x-st.E,y-TOP-596)>60;
@@ -212,9 +212,11 @@ function invoice(G){
   if(G.dmg>=9000)x.push(['店長の有給',12000]);
   const top=a.slice(0,5),rest=a.slice(5);if(rest.length)top.push({n:'ほか'+rest.reduce((q,o)=>q+o.c,0)+'件',c:1,yen:rest.reduce((q,o)=>q+o.yen,0)});
   const L=[...top,...x.map(([n,yen])=>({n,c:1,yen,silly:1}))],sum=L.reduce((q,o)=>q+o.yen,0),ok=G.over==='paid'?safeOf(G):0;
-  const cut=Math.min(ok*ok*PARDON,G.debt+sum);   // 累計が0になる分までしか引かない
+  // 店長の許しは累計が0になる分まで。早割は買い忘れがない日だけ、無事な品数で按分し、0より下に貯められる(後の日の貯金になる)
+  const cut=Math.min(ok*ok*PARDON,Math.max(0,G.debt+sum)),sec=Math.floor(G.t),early=ok&&!miss?Math.round(sec*EARLY*ok/N/10)*10:0;
   if(cut)L.push({n:`店長のゆるし(無事${ok}品)`,c:1,yen:-cut,good:1});
-  return{L,sum,net:sum-cut,debt:G.debt+sum-cut}
+  if(early)L.push({n:`早割(残り${sec}秒)`,c:1,yen:-early,good:1});
+  return{L,sum,early,net:sum-cut-early,debt:G.debt+sum-cut-early}
 }
 const STAMP=[[18000,'店長、放心'],[9000,'店長、激怒'],[5000,'店長がマーク中'],[2500,'要注意人物'],[1,'ややドジ'],[0,'神客']];
 const stampOf=y=>STAMP.find(o=>y>=o[0])[1],yen=n=>(n<0?'−':'')+'¥'+Math.abs(Math.round(n)).toLocaleString('ja-JP');
@@ -490,24 +492,25 @@ function on(e){
   if(e.e==='end')finish();
 }
 function finish(){
-  mode='end';endT=0;joy=null;hush();pa=null;try{speechSynthesis.cancel()}catch{}if(!run)run=newRun();const paid=G.over==='paid',me=G,ban=G.over==='banned';const inv=invoice(G),out=ban||inv.debt>=BAN;run.sum.push(inv.sum);if(paid)run.safe+=safeOf(G);run.end={day,out,debt:inv.debt};next=out||day>=GOAL?null:{day:day+1,debt:inv.debt};
+  mode='end';endT=0;joy=null;hush();pa=null;try{speechSynthesis.cancel()}catch{}if(!run)run=newRun();const paid=G.over==='paid',me=G,ban=G.over==='banned';const inv=invoice(G),out=ban||inv.debt>=BAN;run.sum.push(inv.sum);if(paid)run.safe+=safeOf(G);run.early+=inv.early;run.end={day,out,debt:inv.debt,early:run.early};next=out||day>=GOAL?null:{day:day+1,debt:inv.debt};
   if(paid){[0,.1,.2].forEach(t=>tone(1500,1500,.06,.2,'square',t));if(safeOf(G)===N)[523,659,784,1047].forEach((f,i)=>tone(f,f,.3,.18,'triangle',.4+i*.12))}else{noise(.5,1,160);tone(200,50,.7,.5);shake=18;shout(ban?'つまみ出された!':'ガラガラ…ピシャッ',ban?44:34,ban?'#e2382b':INK,1.4)}
   setTimeout(()=>{if(mode!=='end'||G!==me)return;$('hl').textContent=headline(G).replace(/[がを、。]/g,'$&\u200b');$('sum').textContent=paid?`無事 ${safeOf(G)}/${N}品　残り${G.t.toFixed(1)}秒`:ban?'警備員に両脇を抱えられて退店':G.stack.length?`レジに間に合わず、${G.stack.length}品とも没収`:'レジに間に合わず閉店';$('again').textContent=next?'翌日も行く':'結果を見る';$('other').hidden=!next;$('res').hidden=false;receipt(me)},paid?700:1300);
 }
 // レシートを1行ずつ打ち、合計を数え上げて、判子を押す
 async function receipt(me){
   const{L,sum,net,debt:total}=invoice(me),out=me.over==='banned'||total>=BAN,ul=$('rl'),ok=()=>mode==='end'&&G===me,wait=t=>still?0:new Promise(r=>setTimeout(r,t));
-  ul.textContent='';$('yen').textContent='¥0';$('st').hidden=true;$('st').className='';const cum=v=>{$('ct').textContent=`累計 ${yen(v)} / 出禁 ${yen(BAN)}`;$('cb').style.width=Math.min(100,v/BAN*100)+'%'};cum(me.debt);$('rumor').hidden=false;$('rumor').textContent=!out&&day>=GOAL?`店長が根負けした。残った被害は${yen(total)}`:out?'店長「二度と来ないでください」':'うわさ: '+rumorOf(day+1);$('rumor').style.visibility='hidden';
+  ul.textContent='';$('yen').textContent='¥0';$('yen').style.color='';$('st').hidden=true;$('st').className='';const cum=v=>{$('ct').textContent=`累計 ${yen(v)} / 出禁 ${yen(BAN)}`;$('cb').style.width=Math.max(0,Math.min(100,v/BAN*100))+'%'};cum(me.debt);$('rumor').hidden=false;$('rumor').textContent=!out&&day>=GOAL?total>0?`店長が根負けした。残った被害は${yen(total)}`:'店長が根負けした。残った被害はなし':out?'店長「二度と来ないでください」':'うわさ: '+rumorOf(day+1);$('rumor').style.visibility='hidden';
   const li=L.length?L.map(o=>{const e=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.textContent=o.n+(o.c>1?' ×'+o.c:'');b.textContent=yen(o.yen);if(o.silly)e.className='silly';if(o.good)e.className='good';e.append(a,b);e.style.visibility='hidden';ul.append(e);return e}):[Object.assign(document.createElement('li'),{textContent:'被害なし。店員さんが感動しています'})];
   if(!L.length)ul.append(li[0]);cardH=$('res').offsetHeight;
   let n=0;for(let i=0;i<L.length;i++){await wait(L[i].silly?420:170);if(!ok())return;li[i].style.visibility='';n+=L[i].yen;if(L[i].good){$('yen').textContent=yen(n);tone(660,990,.2,.15,'triangle');continue}$('yen').textContent=yen(n);tone(L[i].silly?700:1500,L[i].silly?500:1500,.07,.14,'square')}
-  await wait(450);if(!ok())return;$('yen').textContent=yen(net);cum(total);$('rumor').style.visibility='';const win=!out&&day>=GOAL;$('st').textContent=win?rankOf(run.end):out?day+'日目で出禁':stampOf(sum);if(win){[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.35,.16,'triangle',i*.11));for(let i=0;i<6;i++)setTimeout(()=>{if(ok())burst(G.x+(Math.random()-.5)*60,ht()+20,G.y+(Math.random()-.5)*60,['#ffd02e','#ff8d7d','#7cc0ff','#8fd183'][i%4],15)},i*260)};$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
+  await wait(450);if(!ok())return;$('yen').textContent=yen(net);$('yen').style.color=net<0?'#1a7f45':'';cum(total);$('rumor').style.visibility='';const win=!out&&day>=GOAL;$('st').textContent=win?rankOf(run.end):out?day+'日目で出禁':stampOf(sum);if(win){[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.35,.16,'triangle',i*.11));for(let i=0;i<6;i++)setTimeout(()=>{if(ok())burst(G.x+(Math.random()-.5)*60,ht()+20,G.y+(Math.random()-.5)*60,['#ffd02e','#ff8d7d','#7cc0ff','#8fd183'][i%4],15)},i*260)};$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
 const NOTICE=[,,'本日、床がたいへん滑ります','本日は、お米とお水の特売日です','本日は大安売り。おばちゃんが集まっております','本日は、割れ物の入荷日です','通路に、荷物を置きっぱなしにしております','店長が見ております。走らないでください','ただいま停電しております','年に一度の大特売です','本日で10日目です。どうか、無事にお帰りください'];
 const RUMOR=[,,'明日は、床がびしょびしょらしい','明日は、重い物ばかり頼まれるらしい','明日は特売日。おばちゃんが来るらしい','明日は、割れ物ばかり頼まれるらしい','明日は、通路が段ボールだらけらしい','明日は、店長がずっと見ているらしい','明日は、停電するらしい','明日は大特売。おばちゃんが、全員来るらしい','明日で10日目。店長が、全部のせで来るらしい'];
 const rumorOf=d=>RUMOR[d];
 /* ---------- 最後の結果とシェア(ボタンの並びはズゴゴ掃除機とそろえる) ---------- */
 const PLAY='https://claude.ai/artifact/Njrr1PYVZ8L3YA6e3fQqiR';   // シェアに付ける遊べるURL。Cloudflareで公開したら差し替える
-const rankOf=e=>!e.out?(e.debt<=0?'伝説の優良客':e.debt<12000?'名誉店長':'すべり込み名誉店長'):[,'初日で伝説','破壊の新人','三日で有名人','町内の要注意人物','折り返しの問題児','店長の悩みの種','顔なじみの危険人物','惜しい常連','あと一歩の客','最終日に散った客'][e.day];
+const SWIFT=5000;   // 完走時、累計の早割がこれ以上で最上位の称号
+const rankOf=e=>!e.out?(e.debt<=0?(e.early>=SWIFT?'神速の優良客':'伝説の優良客'):e.debt<12000?'名誉店長':'すべり込み名誉店長'):[,'初日で伝説','破壊の新人','三日で有名人','町内の要注意人物','折り返しの問題児','店長の悩みの種','顔なじみの危険人物','惜しい常連','あと一歩の客','最終日に散った客'][e.day];
 const secret=r=>{const t=r.sum.reduce((a,b)=>a+b,0),c=[[r.aunt/8,'おばちゃんの宿敵'],[r.crash/12,'棚クラッシャー'],[r.crush/16,'卵の天敵'],[r.toss/8,'特売の配達人'],[r.slip/10,'氷上のおつかい'],[t/90000,'歩く災害'],[r.safe/85,'買い物上手']].sort((a,b)=>b[0]-a[0])[0];return c[0]>=1?c[1]:''};
 const better=(a,b)=>!b||(!a.out&&b.out)||(a.out===b.out&&(a.out?a.day>b.day:a.debt<b.debt));
 const bestText=b=>b?'今回のベスト '+(b.out?b.day+'日目で出禁':`完走(累計${yen(b.debt)})`):'';
@@ -523,7 +526,7 @@ function final(){
   $('res').hidden=true;$('fin').hidden=false;$('fin').scrollTop=0;if(e.out){noise(.2,1,180);tone(110,45,.35,.7)}else[523,659,784,1047].forEach((f,i)=>tone(f,f,.3,.16,'triangle',i*.12))}
 function toTitle(){mode='title';next=null;run=newRun();day=1;debt=0;G=newGame(Math.random()*2**31|0);reset();fl=[];bits=[];pa=null;hush();$('fin').hidden=$('res').hidden=true;$('title').hidden=false;$('bestT').hidden=!best;$('bestT').textContent=bestText(best)}
 function start(s){wake();hush();seed=s;G=newGame(s,day,debt);reset();fl=[];bits=[];shake=0;joy=null;const me=G;shown=debt;kick=0;pa=null;said={};mode='play';$('title').hidden=$('res').hidden=true;shout(day===GOAL?'最終日':day+'日目',64,'#e2382b',1.1);const nt=NOTICE[day];if(nt)setTimeout(()=>{if(G===me)announce('day',nt)},700);tone(880,880,.2,.2,'square')}
-const newRun=()=>({sum:[],safe:0,crush:0,aunt:0,toss:0,crash:0,slip:0});
+const newRun=()=>({sum:[],safe:0,early:0,crush:0,aunt:0,toss:0,crash:0,slip:0});
 const fresh=()=>{$('fin').hidden=true;run=newRun();day=1;debt=0;start(Math.random()*2**31|0)};
 // 翌日へ、出禁のあとは1日目から
 const go=()=>{if(next){day=next.day;debt=next.debt;next=null;start(Math.random()*2**31|0)}else if(mode==='end'&&$('fin').hidden)final();else fresh()};
