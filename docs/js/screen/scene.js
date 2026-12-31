@@ -3,11 +3,16 @@ import { $, BIG, FONT } from './dom.js';
 import { rr } from './draw2d.js';
 
 export const T = THREE;
-export const ren = new T.WebGLRenderer({
-  canvas: $('c'),
-  antialias: true,
-  powerPreference: 'high-performance',
-});
+const makeRenderer = () => {
+  try {
+    return new T.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+  } catch (e) {
+    // 3D(WebGL)が使えない端末。「準備中…」のまま待たせない
+    $('go').textContent = 'この端末では3Dを表示できません';
+    throw e;
+  }
+};
+export const ren = makeRenderer();
 ren.shadowMap.enabled = true;
 ren.shadowMap.type = T.PCFSoftShadowMap;
 export const sc = new T.Scene();
