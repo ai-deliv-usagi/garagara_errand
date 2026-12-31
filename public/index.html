@@ -24,6 +24,21 @@ button{font:800 17px/1.1 inherit;font-family:inherit;min-height:52px;border:0;bo
 #rl .good{color:#1a7f45;font-weight:800}
 #cum{font-weight:800;font-size:14px;text-align:left;margin:-4px 0 10px}#cum div{height:16px;border-radius:8px;background:#dfe5f0;overflow:hidden;margin-top:3px}#cum i{display:block;height:100%;width:0;background:var(--red);transition:width .6s}
 #rumor{font-weight:800;font-size:15px;margin:0 0 10px;background:#fff3c4;border-radius:10px;padding:7px 10px;line-height:1.35}
+kbd{display:inline-block;font:800 14px/1 inherit;font-family:inherit;padding:7px 9px;margin-right:4px;border-radius:8px;background:#eef2fa;box-shadow:0 3px 0 #aeb9cf}kbd.y{background:var(--sun);box-shadow:0 3px 0 #b98a00}
+.ctl{display:none;grid-template-columns:auto 1fr;gap:9px 10px;align-items:center;text-align:left;margin:14px 0 0;padding:12px;border-radius:14px;background:#dfe8fa;font-weight:800;font-size:15px}.ctl dd{margin:0}
+[data-dev=pc] .ctl.pc,[data-dev=touch] .ctl.touch{display:grid}
+.note{font-size:13px;margin:10px 0 0}
+.follow{display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-top:12px;padding:6px 16px;border-radius:999px;background:var(--ink);color:#fff;font-size:13px;font-weight:800;text-decoration:none;white-space:nowrap}.follow svg{width:14px;height:14px;fill:currentColor;flex:none}
+.btn{display:flex;align-items:center;justify-content:center;min-height:52px;border-radius:12px;color:var(--ink);font-weight:800;text-decoration:none;white-space:nowrap}
+#fin{position:fixed;inset:0;display:grid;place-items:center;padding:12px 16px;background:#0b2358b8;overflow:auto;touch-action:pan-y}
+#fin .card{padding:18px 16px 14px}#fin p{margin:0}
+#fk{font-weight:800;font-size:15px}#fh{font-size:clamp(27px,8.6vw,36px);color:var(--red);margin:2px 0 6px;word-break:keep-all}#fin.win #fh{color:#b57900}
+#fr{font-weight:800;font-size:18px}#fs{font-weight:800;font-size:14px;color:#7a3fd0}#fs:empty{display:none}
+#fy{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;margin-top:8px}#fy b{font:400 30px/1.1 "Dela Gothic One",sans-serif;color:var(--red)}
+#fb{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;height:84px;margin-top:6px}#fb div{white-space:nowrap;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;font-weight:800;line-height:1.3}#fb i{width:100%;border-bottom:2px solid var(--ink);box-sizing:content-box;background:#7cc0ff;border-radius:4px 4px 0 0}#fb .x i{background:var(--red)}#fb .no{opacity:.3}
+#fl{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;font-size:13px;font-weight:800}
+#fin .row{margin-top:12px}#fin .row>*{flex:1 1 0;padding:0 4px;font-size:15px}#fin .row .go{font-size:17px}
+@media(max-height:620px){#title ul{margin:10px 0 12px!important;gap:5px!important;font-size:14px}.ctl{margin-top:8px;padding:9px;gap:7px 10px;font-size:14px}#title .card{padding:14px 16px 10px}.follow{margin-top:8px;min-height:34px}#fb{height:62px}}
 #res{position:fixed;left:0;right:0;bottom:0;display:grid;place-items:center;padding:0 16px max(16px,env(safe-area-inset-bottom))}
 #hl{font-size:25px;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere}
 #sum{font-weight:800;font-size:15px;margin:4px 0 8px}
@@ -47,8 +62,15 @@ button{font:800 17px/1.1 inherit;font-family:inherit;min-height:52px;border:0;bo
 <button id="snd">音ON</button>
 <div id="title"><div class="card">
 <h1>出禁にならず、10日通え!</h1>
-<ul><li id="how">画面をなぞってカートを動かす</li><li>10品をぶつかって積み、閉店前にレジへ</li><li>壊すと被害額がたまる。<b>合計3万円で出禁</b></li><li id="how2"><b>荷物を投げて</b>、おばちゃんを釣る</li></ul>
-<button class="go" id="go" disabled>準備中…</button></div></div>
+<dl class="ctl pc"><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>走る</dd><dt><kbd>Shift</kbd></dt><dd>押す間はゆっくり</dd><dt><kbd>Space</kbd></dt><dd>荷物を投げる</dd></dl>
+<dl class="ctl touch"><dt><kbd>なぞる</kbd></dt><dd>その向きへ走る</dd><dt><kbd>小さくなぞる</kbd></dt><dd>ゆっくり</dd><dt><kbd class="y">投げる</kbd></dt><dd>右下のボタン</dd></dl>
+<ul><li>10品をぶつかって積み、閉店前にレジへ</li><li>壊すと被害額がたまる。<b>合計3万円で出禁</b></li><li>荷物を投げると、<b>おばちゃんが釣れる</b></li></ul>
+<button class="go" id="go" disabled>準備中…</button><p class="note" id="bestT" hidden></p><a class="follow" href="https://x.com/intent/follow?screen_name=ai_deliv_usagi" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.5 22H3.4l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"/></svg><span>作者 @ai_deliv_usagi をフォロー</span></a></div></div>
+<div id="fin" hidden><div class="card">
+<p id="fk"></p><h2 id="fh"></h2><p id="fr"></p><p id="fs"></p>
+<div id="fy"><span>被害総額</span><b></b></div>
+<div id="fb" role="img" aria-label="日ごとの被害額の棒グラフ"></div><ul id="fl"></ul><p class="note" id="bestR"></p>
+<div class="row"><button class="go" id="fa">もう一回</button><button class="line" id="ft">タイトルへ</button><a class="btn line" id="share" target="_blank" rel="noopener">シェア</a></div><a class="follow" href="https://x.com/intent/follow?screen_name=ai_deliv_usagi" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.8-6.3L6.5 22H3.4l7.3-8.3L1 2h6.3l4.4 5.8zm-1.1 18h1.7L6.3 3.9H4.5z"/></svg><span>作者 @ai_deliv_usagi をフォロー</span></a></div></div>
 <div id="res" hidden><div class="card"><div id="st" hidden></div><h2 id="hl"></h2><p id="sum"></p><ul id="rl"></ul><div id="tot"><span>今日の被害</span><b id="yen">¥0</b></div><div id="cum"><span id="ct"></span><div><i id="cb"></i></div></div><p id="rumor" hidden></p>
 <div class="row"><button class="go" id="again">もう一回</button><button class="line" id="other">最初から</button></div></div></div>
 <script>
@@ -187,7 +209,7 @@ if(!self.THREE)document.getElementById("go").textContent="3Dの部品を読み�
 {
 const $=i=>document.getElementById(i),INK='#14213d',FONT='"M PLUS Rounded 1c",sans-serif',BIG='"Dela Gothic One",sans-serif';
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches,hv=$('hud'),g=hv.getContext('2d');
-let G,cardH=300,shown=0,kick=0,pa=null,said={},day=1,debt=0,bestDay=0,next=null,mode='title',joy=null,keys={},fl=[],bits=[],shake=0,seed=Math.random()*2**31|0,rat=0,clock=0,warn=0,VW=390,VH=700,yaw=Math.PI,endT=0;
+let G,cardH=300,shown=0,kick=0,pa=null,said={},day=1,debt=0,best=null,next=null,run=null,mode='title',joy=null,keys={},fl=[],bits=[],shake=0,seed=Math.random()*2**31|0,rat=0,clock=0,warn=0,VW=390,VH=700,yaw=Math.PI,endT=0;
 /* ---------- 音 ---------- */
 let ac=null,mute=false,mel=[];
 const wake=()=>{try{ac??=new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch{}};
@@ -384,6 +406,7 @@ function announce(id,s){if(said[id]||mode!=='play')return;said[id]=1;pa={s,l:2.6
 /* ---------- 進行 ---------- */
 const say=(s,x,y,z,s2,c,l=1)=>fl.push({s,x,y,z,s2,c,l,l0:l}),shout=(s,s2,c,l)=>fl.push({s,ui:1,s2,c,l,l0:l});
 function on(e){
+  if(e.e in run)run[e.e]++;
   const ty=ht()+40;
   if(e.e==='pick'){const w=GOODS[e.i.k][1];if(w>=2){noise(.16,.9,200);tone(130,42,.28,.6);shake=Math.max(shake,8);say('ズシッ',G.x,ty,G.y,28,'#e2382b');buzz(35)}else{const f=420+G.stack.length*55;tone(f,f*1.5,.09,.18,'triangle');say(GOODS[e.i.k][0],G.x,ty,G.y,19,INK,.7);buzz(10)}
     pickG.children.filter(p=>!G.left.some(i=>i.g===p)).forEach(p=>p.removeFromParent());for(const i of objs.keys())if(!G.floor.includes(i)&&!G.stack.includes(i))gone(i)}
@@ -404,26 +427,44 @@ function on(e){
   if(e.e==='end')finish();
 }
 function finish(){
-  mode='end';endT=0;joy=null;hush();pa=null;try{speechSynthesis.cancel()}catch{}const paid=G.over==='paid',me=G,ban=G.over==='banned';const inv=invoice(G),out=ban||inv.debt>=BAN;bestDay=Math.max(bestDay,day);next=out||day>=GOAL?null:{day:day+1,debt:inv.debt};
+  mode='end';endT=0;joy=null;hush();pa=null;try{speechSynthesis.cancel()}catch{}if(!run)run=newRun();const paid=G.over==='paid',me=G,ban=G.over==='banned';const inv=invoice(G),out=ban||inv.debt>=BAN;run.sum.push(inv.sum);if(paid)run.safe+=safeOf(G);run.end={day,out,debt:inv.debt};next=out||day>=GOAL?null:{day:day+1,debt:inv.debt};
   if(paid){[0,.1,.2].forEach(t=>tone(1500,1500,.06,.2,'square',t));if(safeOf(G)===N)[523,659,784,1047].forEach((f,i)=>tone(f,f,.3,.18,'triangle',.4+i*.12))}else{noise(.5,1,160);tone(200,50,.7,.5);shake=18;shout(ban?'つまみ出された!':'ガラガラ…ピシャッ',ban?44:34,ban?'#e2382b':INK,1.4)}
-  setTimeout(()=>{if(mode!=='end'||G!==me)return;$('hl').textContent=headline(G).replace(/[がを、。]/g,'$&\u200b');$('sum').textContent=paid?`無事 ${safeOf(G)}/${N}品　残り${G.t.toFixed(1)}秒`:ban?'警備員に両脇を抱えられて退店':`カートに${G.stack.length}品のまま閉店`;$('again').textContent=next?'翌日も行く':'もう一回';$('other').hidden=!next;$('res').hidden=false;receipt(me)},paid?700:1300);
+  setTimeout(()=>{if(mode!=='end'||G!==me)return;$('hl').textContent=headline(G).replace(/[がを、。]/g,'$&\u200b');$('sum').textContent=paid?`無事 ${safeOf(G)}/${N}品　残り${G.t.toFixed(1)}秒`:ban?'警備員に両脇を抱えられて退店':`カートに${G.stack.length}品のまま閉店`;$('again').textContent=next?'翌日も行く':'結果を見る';$('other').hidden=!next;$('res').hidden=false;receipt(me)},paid?700:1300);
 }
 // レシートを1行ずつ打ち、合計を数え上げて、判子を押す
 async function receipt(me){
   const{L,sum,debt:total}=invoice(me),out=me.over==='banned'||total>=BAN,ul=$('rl'),ok=()=>mode==='end'&&G===me,wait=t=>still?0:new Promise(r=>setTimeout(r,t));
-  ul.textContent='';$('yen').textContent='¥0';$('st').hidden=true;$('st').className='';const cum=v=>{$('ct').textContent=`累計 ${yen(v)} / 出禁 ${yen(BAN)}`;$('cb').style.width=Math.min(100,v/BAN*100)+'%'};cum(me.debt);$('rumor').hidden=false;$('rumor').textContent=!out&&day>=GOAL?`店長が根負けした。残った被害は${yen(total)}`:out?(day>=bestDay?`自己ベスト ${day}日`:`自己ベストは ${bestDay}日`):'うわさ: '+rumorOf(day+1);$('rumor').style.visibility='hidden';
+  ul.textContent='';$('yen').textContent='¥0';$('st').hidden=true;$('st').className='';const cum=v=>{$('ct').textContent=`累計 ${yen(v)} / 出禁 ${yen(BAN)}`;$('cb').style.width=Math.min(100,v/BAN*100)+'%'};cum(me.debt);$('rumor').hidden=false;$('rumor').textContent=!out&&day>=GOAL?`店長が根負けした。残った被害は${yen(total)}`:out?'店長「二度と来ないでください」':'うわさ: '+rumorOf(day+1);$('rumor').style.visibility='hidden';
   const li=L.length?L.map(o=>{const e=document.createElement('li'),a=document.createElement('span'),b=document.createElement('b');a.textContent=o.n+(o.c>1?' ×'+o.c:'');b.textContent=yen(o.yen);if(o.silly)e.className='silly';if(o.good)e.className='good';e.append(a,b);e.style.visibility='hidden';ul.append(e);return e}):[Object.assign(document.createElement('li'),{textContent:'被害なし。店員さんが感動しています'})];
   if(!L.length)ul.append(li[0]);cardH=$('res').offsetHeight;
   let n=0;for(let i=0;i<L.length;i++){await wait(L[i].silly?420:170);if(!ok())return;li[i].style.visibility='';if(L[i].good){tone(660,990,.2,.15,'triangle');continue}n+=L[i].yen;$('yen').textContent=yen(n);tone(L[i].silly?700:1500,L[i].silly?500:1500,.07,.14,'square')}
-  await wait(450);if(!ok())return;$('yen').textContent=yen(sum);cum(total);$('rumor').style.visibility='';const win=!out&&day>=GOAL;$('st').textContent=win?'名誉店長':out?day+'日目で出禁':stampOf(sum);if(win){[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.35,.16,'triangle',i*.11));for(let i=0;i<6;i++)setTimeout(()=>{if(ok())burst(G.x+(Math.random()-.5)*60,ht()+20,G.y+(Math.random()-.5)*60,['#ffd02e','#ff8d7d','#7cc0ff','#8fd183'][i%4],15)},i*260)};$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
+  await wait(450);if(!ok())return;$('yen').textContent=yen(sum);cum(total);$('rumor').style.visibility='';const win=!out&&day>=GOAL;$('st').textContent=win?rankOf(run.end):out?day+'日目で出禁':stampOf(sum);if(win){[523,659,784,1047,1319].forEach((f,i)=>tone(f,f,.35,.16,'triangle',i*.11));for(let i=0;i<6;i++)setTimeout(()=>{if(ok())burst(G.x+(Math.random()-.5)*60,ht()+20,G.y+(Math.random()-.5)*60,['#ffd02e','#ff8d7d','#7cc0ff','#8fd183'][i%4],15)},i*260)};$('st').hidden=false;$('st').className='on';noise(.2,1,180);tone(110,45,.3,.7);shake=12;buzz(60)}
 const NOTICE=[,,'本日、床がたいへん滑りやすくなっております','本日は特売日です。おばちゃんにご注意ください','本日より、閉店時間を早めます','お客様は、当店の要注意リストに載っています'];const LASTDAY='本日で10日目です。どうか、無事にお帰りください';
 const RUMOR=[,,'明日は、床がびしょびしょらしい','明日は特売日。おばちゃんが来るらしい','店長が、閉店を早めると言い出したらしい'];
 const rumorOf=d=>d===GOAL?'明日で10日目。店長が、覚悟を決めたらしい':RUMOR[d]??['おばちゃんが、仲間を呼んだらしい','床が、前よりすべるらしい','店長が、あなたの写真をレジに貼ったらしい'][d%3];
+/* ---------- 最後の結果とシェア(ボタンの並びはズゴゴ掃除機とそろえる) ---------- */
+const PLAY='https://claude.ai/artifact/Njrr1PYVZ8L3YA6e3fQqiR';   // シェアに付ける遊べるURL。Cloudflareで公開したら差し替える
+const rankOf=e=>!e.out?(e.debt<=0?'伝説の優良客':e.debt<12000?'名誉店長':'すべり込み名誉店長'):[,'初日で伝説','破壊の新人','三日で有名人','町内の要注意人物','折り返しの問題児','店長の悩みの種','顔なじみの危険人物','惜しい常連','あと一歩の客','最終日に散った客'][e.day];
+const secret=r=>{const t=r.sum.reduce((a,b)=>a+b,0),c=[[r.aunt/8,'おばちゃんの宿敵'],[r.crash/12,'棚クラッシャー'],[r.crush/16,'卵の天敵'],[r.toss/8,'特売の配達人'],[r.slip/10,'氷上のおつかい'],[t/90000,'歩く災害'],[r.safe/85,'買い物上手']].sort((a,b)=>b[0]-a[0])[0];return c[0]>=1?c[1]:''};
+const better=(a,b)=>!b||(!a.out&&b.out)||(a.out===b.out&&(a.out?a.day>b.day:a.debt<b.debt));
+const bestText=b=>b?'今回のベスト '+(b.out?b.day+'日目で出禁':`完走(累計${yen(b.debt)})`):'';
+function final(){
+  const e=run.end,total=run.sum.reduce((a,b)=>a+b,0),rk=rankOf(e),sc=secret(run),nw=better(e,best),had=!!best;if(nw)best=e;
+  $('fin').className=e.out?'':'win';$('fk').textContent=e.out?'おつかい終了':'おつかい達成';$('fh').textContent=e.out?`${e.day}日目で出禁`:'10日間、\u200b完走!';$('fr').textContent=`称号「${rk}」`;$('fs').textContent=sc?`+ 裏称号「${sc}」`:'';
+  $('fy').lastElementChild.textContent=yen(total);const mx=Math.max(3000,...run.sum);
+  $('fb').innerHTML=Array.from({length:GOAL},(_,i)=>{const v=run.sum[i];return`<div class="${v===undefined?'no':e.out&&i===e.day-1?'x':''}"><i style="height:${v===undefined?0:Math.max(3,v/mx*100)*.72}%"></i>${i+1}日</div>`}).join('');
+  $('fl').innerHTML=[['無事に買えた',run.safe+'品'],['つぶした',run.crush+'個'],['棚に激突',run.crash+'回'],['おばちゃんに衝突',run.aunt+'回'],['投げた',run.toss+'個']].map(([a,b])=>`<li>${a} ${b}</li>`).join('');
+  $('bestR').textContent=nw&&had?'今回のベスト更新!':bestText(best);
+  const txt=(e.out?`スーパーに${e.day}日通って出禁になりました。`:`スーパーに10日間、出禁にならず通い切りました!`)+`被害総額${yen(total)}、称号「${rk}」${sc?`+裏称号「${sc}」`:''} #ガラガラおつかい`;
+  $('share').href='https://x.com/intent/post?text='+encodeURIComponent(txt)+'&url='+encodeURIComponent(PLAY);
+  $('res').hidden=true;$('fin').hidden=false;$('fin').scrollTop=0;if(e.out){noise(.2,1,180);tone(110,45,.35,.7)}else[523,659,784,1047].forEach((f,i)=>tone(f,f,.3,.16,'triangle',i*.12))}
+function toTitle(){mode='title';next=null;run=newRun();day=1;debt=0;G=newGame(Math.random()*2**31|0);reset();fl=[];bits=[];pa=null;hush();$('fin').hidden=$('res').hidden=true;$('title').hidden=false;$('bestT').hidden=!best;$('bestT').textContent=bestText(best)}
 function start(s){wake();hush();seed=s;G=newGame(s,day,debt);reset();fl=[];bits=[];shake=0;joy=null;const me=G;shown=debt;kick=0;pa=null;said={};mode='play';$('title').hidden=$('res').hidden=true;shout(day===GOAL?'最終日':day+'日目',64,'#e2382b',1.1);const nt=day===GOAL?LASTDAY:NOTICE[Math.min(day,5)];if(nt)setTimeout(()=>{if(G===me)announce('day',nt)},700);tone(880,880,.2,.2,'square')}
-const fresh=()=>{day=1;debt=0;start(Math.random()*2**31|0)};
+const newRun=()=>({sum:[],safe:0,crush:0,aunt:0,toss:0,crash:0,slip:0});
+const fresh=()=>{$('fin').hidden=true;run=newRun();day=1;debt=0;start(Math.random()*2**31|0)};
 // 翌日へ、出禁のあとは1日目から
-const go=()=>{if(next){day=next.day;debt=next.debt;next=null;start(Math.random()*2**31|0)}else fresh()};
-$('go').onclick=$('other').onclick=()=>{next=null;fresh()};$('again').onclick=go;
+const go=()=>{if(next){day=next.day;debt=next.debt;next=null;start(Math.random()*2**31|0)}else if(mode==='end'&&$('fin').hidden)final();else fresh()};
+$('go').onclick=$('other').onclick=()=>{next=null;fresh()};$('again').onclick=go;$('fa').onclick=fresh;$('ft').onclick=toTitle;
 const throwIt=()=>{if(mode==='play')for(const e of toss(G))on(e)};
 $('toss').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();throwIt()});
 $('snd').onclick=()=>{mute=!mute;if(mute){hush();try{speechSynthesis.cancel()}catch{}}$('snd').textContent=mute?'音OFF':'音ON'};
@@ -437,9 +478,9 @@ for(const v of['pointerup','pointercancel'])addEventListener(v,e=>{if(joy?.id===
 // キーは位置(e.code)で見る。日本語入力がオンでも動く
 const MAP={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ShiftLeft:'slow',ShiftRight:'slow'};
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const m=MAP[e.code];if(m){keys[m]=1;e.preventDefault()}
-  if((e.code==='Space'||e.code==='Enter')&&!e.repeat&&!e.target.closest?.('#other')){e.preventDefault();if(mode==='play'){if(e.code==='Space')throwIt()}else if(mode==='title'&&!$('go').disabled)fresh();else if(mode==='end'&&!$('res').hidden)go()}});
+  if((e.code==='Space'||e.code==='Enter')&&!e.repeat&&!e.target.closest?.('#other')){e.preventDefault();if(mode==='play'){if(e.code==='Space')throwIt()}else if(mode==='title'&&!$('go').disabled)fresh();else if(mode==='end'&&(!$('res').hidden||!$('fin').hidden)&&!e.target.closest?.('a,#ft'))go()}});
 addEventListener('keyup',e=>{const m=MAP[e.code];if(m)keys[m]=0});addEventListener('blur',()=>keys={});
-document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+document.addEventListener('touchmove',e=>{if(!e.target.closest?.('#fin'))e.preventDefault()},{passive:false});
 function fit(){VW=innerWidth;VH=innerHeight;const d=Math.min(2,devicePixelRatio||1);ren.setPixelRatio(d);ren.setSize(VW,VH,false);hv.width=VW*d;hv.height=VH*d;cam.aspect=VW/VH;cam.fov=Math.max(50,Math.min(80,2*Math.atan(Math.tan(.41)/cam.aspect)*180/Math.PI));cam.updateProjectionMatrix()}
 let last=0,inp=[0,0];
 function loop(now){
@@ -453,7 +494,11 @@ function loop(now){
   shake=Math.max(0,shake-dt*45);kick=Math.max(0,kick-dt*5);if(pa&&(pa.l-=dt)<=0)pa=null;for(const f of fl)f.l-=dt;fl=fl.filter(f=>f.l>0);
   sync(dt);ren.render(sc,cam);hudDraw();requestAnimationFrame(loop);
 }
-const boot=()=>{const pc=matchMedia('(hover:hover) and (pointer:fine)').matches;$('toss').textContent=pc?'投げる Space':'投げる';if(pc)$('how').innerHTML='<b>WASD</b>で走る。<b>Shift</b>を押す間はゆっくり',$('how2').innerHTML='<b>Space</b>で荷物を投げ、おばちゃんを釣る';build();buildCart();G=newGame(seed);reset();addEventListener('resize',fit);fit();$('go').disabled=false;$('go').textContent='入店';requestAnimationFrame(loop)};
+// PCかスマホか。最初は端末の種類で決め、実際に触った・キーを押したらそちらに合わせる
+const dev=d=>{if(document.body.dataset.dev===d)return;document.body.dataset.dev=d;$('toss').textContent=d==='pc'?'投げる Space':'投げる'};
+dev(matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&!matchMedia('(hover:hover)').matches)?'touch':'pc');
+addEventListener('pointerdown',e=>{if(e.pointerType==='touch')dev('touch')},true);addEventListener('keydown',e=>{if(MAP[e.code])dev('pc')},true);
+const boot=()=>{build();buildCart();G=newGame(seed);reset();addEventListener('resize',fit);fit();$('go').disabled=false;$('go').textContent='入店';requestAnimationFrame(loop)};
 // 看板の文字に使う書体を待つ。来なくても2秒で始める
 Promise.race([Promise.all([document.fonts.load(`40px "Dela Gothic One"`,'スーパーガラガラお米牛乳'),document.fonts.load(`800 40px "M PLUS Rounded 1c"`,'レジ')]).catch(()=>{}),new Promise(r=>setTimeout(r,2000))]).then(boot);
 }
