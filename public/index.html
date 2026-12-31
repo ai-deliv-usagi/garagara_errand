@@ -38,7 +38,7 @@ button{font:800 17px/1.1 inherit;font-family:inherit;min-height:52px;border:0;bo
 <div class="row"><button class="go" id="again">もう一回</button><button class="line" id="other">別の売り場</button></div></div></div>
 <script>
 /* ---------- 遊びの計算(画面に触らない) ---------- */
-const W=400,TOP=88,H=TOP+620,LIMIT=30,R=15,N=10,GAIN=.021;   // GAIN: 揺れやすさ
+const W=400,TOP=88,H=TOP+620,LIMIT=30,R=15,N=10,PICK=42,ASSIST=34,GAIN=.015;   // PICK: 商品を取れる距離 ASSIST: 角を自動でよける幅 GAIN: 揺れやすさ
 //        名前, kg, 積んだ高さ, つぶれるか
 const GOODS={rice:['お米',5,24],water:['水',4,26],mikan:['みかん箱',3,24],soap:['洗剤',2,24],hakusai:['白菜',2,22],
  egg:['卵',.2,15,1],bread:['食パン',.2,20,1],tomato:['トマト',.2,17,1],ice:['アイス',.2,20,1],chips:['ポテチ',.2,21,1],banana:['バナナ',.2,18,1],
@@ -72,11 +72,16 @@ function drop(G,ev){
 // jx,jy: 操作の向きと強さ(長さ0〜1)
 function step(G,jx,jy,dt){
   const ev=[];if(G.over)return ev;
-  const kg=kgOf(G),vm=225/(1+kg*.055),a=9/(1+kg*.11),ox=G.vx,oy=G.vy;
+  const kg=kgOf(G),vm=225/(1+kg*.055),a=15/(1+kg*.07),ox=G.vx,oy=G.vy;
   G.vx+=(jx*vm-G.vx)*Math.min(1,a*dt);G.vy+=(jy*vm-G.vy)*Math.min(1,a*dt);
   const wx=G.x+G.vx*dt,wy=G.y+G.vy*dt;[G.x,G.y]=free(wx,wy,R);
   let nx=G.x-wx,ny=G.y-wy,d=Math.hypot(nx,ny);
-  if(d>1e-6){nx/=d;ny/=d;const v=-(G.vx*nx+G.vy*ny);if(v>0){G.vx+=nx*v;G.vy+=ny*v;if(v>55)ev.push({e:'bump',v})}}
+  if(d>1e-6){nx/=d;ny/=d;const v=-(G.vx*nx+G.vy*ny);
+    // 棚の角の近くで正面から押し続けたら、角の外へ滑らせる
+    if(-(jx*nx+jy*ny)>.5)for(const[bx,by,bw,bh]of BLOCKS.slice(1)){const side=Math.abs(nx)>.9,at=side?G.y:G.x,lo=(side?by:bx)-R-1,hi=(side?by+bh:bx+bw)+R+1;
+      if(Math.hypot(G.x-Math.max(bx,Math.min(bx+bw,G.x)),G.y-Math.max(by,Math.min(by+bh,G.y)))>R+1)continue;
+      const e=at-lo<hi-at?lo:hi;if(Math.abs(e-at)<ASSIST&&(side||Math.abs(ny)>.9)){const u=Math.sign(e-at)*vm*.55;if(side){if(Math.abs(jy)<.45)G.vy+=(u-G.vy)*Math.min(1,12*dt)}else if(Math.abs(jx)<.45)G.vx+=(u-G.vx)*Math.min(1,12*dt)}}
+    if(v>0){G.vx+=nx*v;G.vy+=ny*v;if(v>55)ev.push({e:'bump',v})}}
   // 塔の揺れ。高いほどゆっくり大きく、上が重いほど強く揺れる
   const ht=high(G);let m=0,mh=0,y=0;for(const i of G.stack){const w=GOODS[i.k][1]+.4;mh+=w*(y+hOf(i)/2);m+=w;y+=hOf(i)}
   if(ht){const top=mh/m/(ht/2),k=190/(1+ht/38),ax=(G.vx-ox)/dt,ay=(G.vy-oy)/dt,cap=ax=>Math.max(-2600,Math.min(2600,ax));
@@ -85,7 +90,7 @@ function step(G,jx,jy,dt){
   else G.sx=G.sz=G.vsx=G.vsz=0;
   let l=Math.hypot(G.sx,G.sz);G.cool-=dt;if(l>.4&&G.stack.length&&G.cool<=0){drop(G,ev);G.cool=.28;G.sx*=.75;G.sz*=.75;G.vsx*=.4;G.vsz*=.4}
   l=Math.hypot(G.sx,G.sz);if(l>.6){G.sx*=.6/l;G.sz*=.6/l}
-  for(let n=G.left.length;n--;){const i=G.left[n];if(Math.hypot(i.x-G.x,i.y-G.y)<37){G.left.splice(n,1);push(G,{k:i.k},ev)}}
+  for(let n=G.left.length;n--;){const i=G.left[n];if(Math.hypot(i.x-G.x,i.y-G.y)<PICK){G.left.splice(n,1);push(G,{k:i.k},ev)}}
   for(let n=G.floor.length;n--;){const i=G.floor[n];i.age+=dt;if(!i.broken&&i.age>.9&&Math.hypot(i.x-G.x,i.y-G.y)<28){G.floor.splice(n,1);push(G,{k:i.k},ev)}}
   const b=Math.ceil(G.t);G.t-=dt;if(Math.ceil(G.t)<b)ev.push({e:'sec',n:b-1});
   if(G.t<=0){G.t=0;G.over='closed';ev.push({e:'end'})}
@@ -253,7 +258,7 @@ function sync(dt){
   if(mode==='end'&&endT>.5){const a=still?.25:Math.sin(endT*.45)*.75,D=Math.max(95,(h+64)*(VW<VH?1.18:1.15)/f*1.62),ly=h/2+22-D*f*(VW<VH?.2:.12);want.set(G.x+Math.sin(a)*D,h*.45+48,G.y+Math.cos(a)*D);wl.set(G.x,ly,G.y);shelves.forEach(s=>s.o.visible=s.z<G.y+4);sides.visible=false}
   else if(mode==='title'){want.set(W/2+Math.sin(clock*.25)*70,250,H+70);wl.set(W/2,0,430)}
   else{const cx=G.x*.62+W/2*.38;want.set(cx,285+h*.45,G.y+178+h*.2);wl.set(cx,20+h*.25,G.y-40)}
-  const e=camReady?1-Math.exp(-dt*(mode==='end'?3.2:7)):1;camReady=true;cam.position.lerp(want,e);look.lerp(wl,e);cam.lookAt(look);
+  const e=camReady?1-Math.exp(-dt*(mode==='end'?3.2:11)):1;camReady=true;cam.position.lerp(want,e);look.lerp(wl,e);cam.lookAt(look);
   if(shake>0&&!still){cam.position.x+=(Math.random()-.5)*shake*.8;cam.position.y+=(Math.random()-.5)*shake*.8}
 }
 const scr=(x,y,z)=>{v3.set(x,y,z).project(cam);return[(v3.x+1)/2*VW,(1-v3.y)/2*VH]};
@@ -290,9 +295,12 @@ function finish(){
 function start(s){wake();hush();seed=s;G=newGame(s);reset();fl=[];bits=[];shake=0;joy=null;mode='play';$('title').hidden=$('res').hidden=true;shout('急げ!',60,'#e2382b',.9);tone(880,880,.2,.2,'square')}
 $('go').onclick=$('again').onclick=()=>start(seed);$('other').onclick=()=>start(Math.random()*2**31|0);
 $('snd').onclick=()=>{mute=!mute;if(mute)hush();$('snd').textContent=mute?'音OFF':'音ON'};
+const STICK=30;   // 指を何px動かすと全力になるか。小さいほど敏感
 // 触った所を中心にしたスティック。引いた向きへ進む
 addEventListener('pointerdown',e=>{if(mode!=='play'||e.target.closest('button'))return;joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}});
-addEventListener('pointermove',e=>{if(!joy||e.pointerId!==joy.id)return;let x=e.clientX-joy.x,y=e.clientY-joy.y;const d=Math.hypot(x,y),m=46;if(d>m){joy.x+=x*(1-m/d);joy.y+=y*(1-m/d);x*=m/d;y*=m/d}joy.dx=x/m;joy.dy=y/m});
+addEventListener('pointermove',e=>{if(!joy||e.pointerId!==joy.id)return;let x=e.clientX-joy.x,y=e.clientY-joy.y;const d=Math.hypot(x,y),m=STICK;if(d>m){joy.x+=x*(1-m/d);joy.y+=y*(1-m/d);x*=m/d;y*=m/d}
+  // 小さな震えは無視し、まっすぐに近い向きは上下左右へそろえる
+  let l=Math.hypot(x,y)/m,q=Math.atan2(y,x);const n=Math.round(q/(Math.PI/2))*Math.PI/2;if(Math.abs(q-n)<.24)q=n;l=l<.14?0:Math.min(1,(l-.14)/.8);joy.dx=Math.cos(q)*l;joy.dy=Math.sin(q)*l});
 for(const v of['pointerup','pointercancel'])addEventListener(v,e=>{if(joy?.id===e.pointerId)joy=null});
 const MAP={ArrowLeft:'l',a:'l',ArrowRight:'r',d:'r',ArrowUp:'u',w:'u',ArrowDown:'d',s:'d'};
 addEventListener('keydown',e=>{const m=MAP[e.key];if(m){keys[m]=1;e.preventDefault()}});addEventListener('keyup',e=>{const m=MAP[e.key];if(m)keys[m]=0});addEventListener('blur',()=>keys={});
