@@ -112,7 +112,7 @@ function hazards(seed,d,S){
   return{wet:spots.slice(0,wetOf(d)).map(([x,y])=>({x,y,r:33})),aunts}}
 function newGame(seed,day=1,debt=0){const st=makeStore(seed);return{st,day,debt,...hazards(seed,day,st.S),left:st.items.map(i=>({...i})),floor:[],stack:[],x:st.S,y:TOP+596,vx:0,vy:0,sx:0,sz:0,vsx:0,vsz:0,t:limitOf(day),slip:0,soft:null,crashCd:0,fx:0,fy:-1,cool:0,over:null,log:[],lost:[],bill:[],hit:{},dmg:0}}
 // 荷物が重いと最高速は落ちるが、そのぶん勢いがつく。境目も同じ割合で下げるので、全速はいつも危なく、ゆっくりはいつも安全
-const drag=G=>1+kgOf(G)*.055,rush=G=>Math.hypot(G.vx,G.vy)*drag(G)>CALM;
+const drag=G=>1+kgOf(G)*.055,rush=G=>Math.max(0,Math.min(1,(Math.hypot(G.vx,G.vy)*drag(G)-CALM*.8)/(225-CALM*.8)));   // 0=安全 1=全速。境目(CALM)で約0.27
 const kgOf=G=>G.stack.reduce((a,i)=>a+GOODS[i.k][1],0),hOf=i=>i.bad?6:GOODS[i.k][2];
 const high=G=>G.stack.reduce((a,i)=>a+hOf(i),0);
 function hurt(G,n,yen,ev){G.bill.push({n,yen});G.dmg+=yen;ev.push({e:'yen',yen})}
@@ -144,7 +144,7 @@ function step(G,jx,jy,dt){
       // 棚: 境目より速いときだけ、超えた分だけ商品が飛び散る。取った直後の棚は境目が甘い。続けて当たっても1.2秒は数えない
       const lim=G.soft&&G.soft.t>0&&Math.hypot(G.soft.x-G.x,G.soft.y-G.y)<62||G.left.some(i=>Math.hypot(i.x-G.x,i.y-G.y)<62)?SOFT:CALM,v0=v*drag(G);
       if(v0>lim&&G.crashCd<=0){const b=BLOCKS.slice(0,5).findIndex(([bx,by,bw,bh])=>Math.hypot(G.x-Math.max(bx,Math.min(bx+bw,G.x)),G.y-Math.max(by,Math.min(by+bh,G.y)))<R+1.5),key=b+'/'+Math.round(G.x/44)+'/'+Math.round(G.y/44);
-        if(b>=0&&!G.hit[key]){G.hit[key]=1;G.crashCd=1.2;const n=2+Math.floor((v0-lim)/9);ev.push({e:'crash',b,n,v,nx,ny});for(let q=0;q<n;q++)hurt(G,'棚の商品',198,ev)}}}}
+        if(b>=0&&!G.hit[key]){G.hit[key]=1;G.crashCd=1.2;const ex=Math.min(1,(v0-lim)/(225-lim)),n=2+Math.round(ex*9),each=Math.round(150+ex*230);ev.push({e:'crash',b,n,v,nx,ny});for(let q=0;q<n;q++)hurt(G,'棚の商品',each,ev)}}}}
   // 塔の揺れ。高いほどゆっくり大きく、上が重いほど強く揺れる
   const ht=high(G);let m=0,mh=0,y=0;for(const i of G.stack){const w=GOODS[i.k][1]+.4;mh+=w*(y+hOf(i)/2);m+=w;y+=hOf(i)}
   if(ht){const top=mh/m/(ht/2),k=190/(1+ht/38),ax=(G.vx-ox)/dt,ay=(G.vy-oy)/dt,cap=ax=>Math.max(-2600,Math.min(2600,ax));
@@ -181,7 +181,8 @@ function step(G,jx,jy,dt){
 function invoice(G){
   const m=new Map();for(const{n,yen}of G.bill){const o=m.get(n)||{n,c:0,yen:0};o.c++;o.yen+=yen;m.set(n,o)}
   const a=[...m.values()].sort((p,q)=>q.yen-p.yen),x=[];
-  if(G.over==='closed')x.push([G.day>1?`残業代(${G.day}日連続)`:'店員さんの残業代',2400+(G.day-1)*1200]);
+  // 残業代が連続日数で上がるのは仕様
+  if(G.over==='closed')x.push([G.day>1?`残業代(${G.day}日連続)`:'店員さんの残業代',1500+(G.day-1)*400]);
   const miss=G.over==='paid'?G.left.length+G.floor.filter(i=>!i.broken&&!i.bait).length:0;if(miss)x.push([`買い忘れ${miss}品、家族の小言`,Math.round(forgotOf(G.day)*miss*(miss+1)/100)*10]);
   if(G.log.some(e=>e.b==='egg'))x.push(['卵を産んだ鶏への謝罪',1000]);
   if(Object.keys(G.hit).length>=3)x.push(['並べ直した人の腰痛',3800]);
@@ -367,10 +368,10 @@ function sync(dt){
   $('toss').hidden=mode!=='play';$('toss').classList.toggle('off',!G.stack.length);
   if(v>12){let d=Math.atan2(-G.vx,-G.vy)-yaw;d=Math.atan2(Math.sin(d),Math.cos(d));yaw+=d*Math.min(1,dt*9)}
   const run=mode==='play'?Math.min(1,v/90):0,ph=clock*17;cart.position.set(G.x,run&&!still?Math.abs(Math.sin(ph*2))*.7*run:0,G.y);cart.rotation.y=yaw;
-  const fast=mode==='play'&&rush(G);cart.rotation.z=fast&&!still?Math.sin(clock*70)*.07:0;cart.rotation.x=fast&&!still?Math.cos(clock*61)*.05:0;arrow.material.color.set(fast?'#e2382b':'#1d6fd0');if(fast&&!still&&Math.random()<dt*26)bits.push({x:G.x-G.vx/v*20+(Math.random()-.5)*16,y:3,z:G.y-G.vy/v*20+(Math.random()-.5)*16,vx:-G.vx*.2,vz:-G.vy*.2,vy:50+Math.random()*50,r:2+Math.random()*2.5,c:'#ffffff',l:.35});
+  const hot=mode==='play'?rush(G):0,sh=still?0:hot*hot*.5+hot*.5;cart.rotation.z=Math.sin(clock*70)*.12*sh;cart.rotation.x=Math.cos(clock*61)*.09*sh;arrow.material.color.setHSL(.6-.6*Math.min(1,hot*2.2),.85,.5);const fast=hot>.27;if(fast&&!still&&Math.random()<dt*70*hot)bits.push({x:G.x-G.vx/v*20+(Math.random()-.5)*16,y:3,z:G.y-G.vy/v*20+(Math.random()-.5)*16,vx:-G.vx*.2,vz:-G.vy*.2,vy:50+Math.random()*50,r:2+Math.random()*2.5,c:'#ffffff',l:.35});
   legs.forEach((l,i)=>l.rotation.x=Math.sin(ph+i*Math.PI)*.9*run);man.position.y=Math.abs(Math.sin(ph))*2.5*run;man.rotation.x=-.18*run;wheels.forEach(w=>w.rotation.x-=v*dt/4);
   // 塔。上ほど大きくしなり、傾いた向きへ倒れる
-  const h=ht()||1,s=Math.hypot(G.sx,G.sz);let y=0;stackG.position.set(G.x,cart.position.y+BASE,G.y);
+  const h=ht()||1,s=Math.hypot(G.sx,G.sz);let y=0;stackG.position.set(G.x+(still?0:Math.sin(clock*77)*2.6*hot*hot),cart.position.y+BASE+(still?0:Math.abs(Math.sin(clock*66))*2.4*hot*hot),G.y);
   G.stack.forEach((i,n)=>{const o=obj(i,stackG);if(i.bad)squash(o,i.k);const q=y*(.55+.6*y/h)*1.1;i.pop=Math.min(1,(i.pop??0)+dt*5);const b=1+Math.sin(i.pop*Math.PI)*.25;
     o.position.set(G.sx*q,y*Math.cos(s*.6)+(1-i.pop)*24,G.sz*q);o.rotation.set(0,0,0);if(s>1e-4){ax.set(G.sz/s,0,-G.sx/s);o.quaternion.setFromAxisAngle(ax,s*(.5+.9*y/h))}o.rotateY(yaw+(n*2.4%1-.5)*.5);if(!i.bad)o.scale.set(b,2-b,b);y+=hOf(i)});
   for(const i of G.floor){const o=obj(i,floorG),t=Math.min(1,i.age/.5);o.position.set(i.fx+(i.x-i.fx)*t,i.fh*(1-t*t)+Math.sin(t*Math.PI)*18,i.fy+(i.y-i.fy)*t);if(t<1){o.rotation.set(t*7,t*3,t*5)}else{o.rotation.set(0,i.x,0);if(i.broken){if(!o.userData.bad&&splat[i.k])squash(o,i.k)}}}
@@ -494,11 +495,11 @@ $('toss').addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagatio
 $('snd').onclick=()=>{mute=!mute;if(mute){hush();try{speechSynthesis.cancel()}catch{}}$('snd').textContent=mute?'音OFF':'音ON'};
 const STICK=30;   // 指を何px動かすと全力になるか。小さいほど敏感
 // 指: 触った所を中心にしたスティック。引いた向きへ進む
-addEventListener('pointerdown',e=>{if(mode!=='play'||e.target.closest('button'))return;joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}});
+addEventListener('pointerdown',e=>{if(mode!=='play'||e.target.closest('button'))return;joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0,t:performance.now()}});
 addEventListener('pointermove',e=>{if(!joy||e.pointerId!==joy.id)return;let x=e.clientX-joy.x,y=e.clientY-joy.y;const d=Math.hypot(x,y),m=STICK;if(d>m){joy.x+=x*(1-m/d);joy.y+=y*(1-m/d);x*=m/d;y*=m/d}
   // 小さな震えは無視し、まっすぐに近い向きは上下左右へそろえる
   let l=Math.hypot(x,y)/m,q=Math.atan2(y,x);const n=Math.round(q/(Math.PI/2))*Math.PI/2;if(Math.abs(q-n)<.24)q=n;l=l<.14?0:Math.min(1,(l-.14)/.8);joy.dx=Math.cos(q)*l;joy.dy=Math.sin(q)*l});
-for(const v of['pointerup','pointercancel'])addEventListener(v,e=>{if(joy?.id===e.pointerId)joy=null});
+for(const v of['pointerup','pointercancel'])addEventListener(v,e=>{if(joy?.id!==e.pointerId)return;const j=joy;if(e.pointerType==='mouse'&&v==='pointerup'&&performance.now()-j.t<220&&(j.dx||j.dy)){j.id=-1;setTimeout(()=>{if(joy===j)joy=null},420)}else joy=null});
 // キーは位置(e.code)で見る。日本語入力がオンでも動く
 const MAP={ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ShiftLeft:'slow',ShiftRight:'slow'};
 addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const m=MAP[e.code];if(m){keys[m]=1;e.preventDefault()}
@@ -506,13 +507,13 @@ addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey)return;const m=
 addEventListener('keyup',e=>{const m=MAP[e.code];if(m)keys[m]=0});addEventListener('blur',()=>keys={});
 document.addEventListener('touchmove',e=>{if(!e.target.closest?.('#fin'))e.preventDefault()},{passive:false});
 function fit(){VW=innerWidth;VH=innerHeight;const d=Math.min(2,devicePixelRatio||1);ren.setPixelRatio(d);ren.setSize(VW,VH,false);hv.width=VW*d;hv.height=VH*d;cam.aspect=VW/VH;cam.fov=Math.max(50,Math.min(80,2*Math.atan(Math.tan(.41)/cam.aspect)*180/Math.PI));cam.updateProjectionMatrix()}
-let last=0,inp=[0,0];
+let last=0,inp=[0,0],hold=0;   // hold: キーを押し続けている秒数
 function loop(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;clock+=dt;
   if(mode==='play'){
-    let x=joy?joy.dx:(keys.r||0)-(keys.l||0),y=joy?joy.dy:(keys.d||0)-(keys.u||0);if(!joy&&keys.slow){x*=SLOW;y*=SLOW}inp=[x,y];const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}
+    let x=joy?joy.dx:(keys.r||0)-(keys.l||0),y=joy?joy.dy:(keys.d||0)-(keys.u||0);if(!joy){const on=x||y;hold=on?hold+dt:0;const q=keys.slow?SLOW:Math.min(1,SLOW+Math.max(0,hold-.22)*.75),l=Math.hypot(x,y)||1;x*=q/l;y*=q/l}inp=[x,y];const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}
     for(let n=0;n<4&&mode==='play';n++)for(const e of step(G,x,y,dt/4))on(e);
-    const v=Math.hypot(G.vx,G.vy);rat-=dt*v;if(rat<0){const f=rush(G);rat=f?11:20;noise(f?.06:.03,f?.42:.07+kgOf(G)*.008,f?2600:1500-kgOf(G)*60);if(f)tone(150,95,.05,.09,'square')}
+    const v=Math.hypot(G.vx,G.vy);rat-=dt*v;if(rat<0){const f=rush(G);rat=20-9*f;noise(.03+.035*f,.06+.42*f+kgOf(G)*.006,1100+2300*f-kgOf(G)*40);if(f>.1)tone(130+420*f*f,90+300*f*f,.05,.03+.1*f,'square')}
     warn-=dt;if(Math.hypot(G.sx,G.sz)>.26&&warn<0&&G.stack.length>2){warn=.7;say('グラッ',G.x,ht()+40,G.y,25,'#c77700',.6);tone(500,380,.15,.12)}
   }else if(mode==='end'){endT+=dt;for(const i of G.floor)i.age+=dt}
   shake=Math.max(0,shake-dt*45);kick=Math.max(0,kick-dt*5);if(pa&&(pa.l-=dt)<=0)pa=null;for(const f of fl)f.l-=dt;fl=fl.filter(f=>f.l>0);
